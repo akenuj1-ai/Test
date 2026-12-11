@@ -1,0 +1,2731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Taco de Ouro</title>
+<meta name="claude:search" content="Jogo de sinuca para celular e computador em versão beta, com tema de cassino: sinuca brasileira, 8-ball e 9-ball, em mesa normal 1 contra 1, mesa 2 contra 2 ou contra bot. Mesas com valores de entrada predefinidos, depósito simulado em modo teste, extrato e o Luck Shot com multiplicadores nas caçapas. Mesa de feltro com borda de madeira, efeito na branca, linha-guia e barra de força.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Inter:wght@400;600;800&display=swap">
+<style>
+/* VOICE: salão de sinuca à noite com mesa de cassino — fichas, feltro, madeira, giz.
+   IDEA: o lobby é a parede do salão; cada modo é um pano de mesa, cada mesa uma placa de aposta.
+   PICTURE: a própria mesa desenhada no canvas, com as bolas de cada modo.
+   COLOUR and TYPE: feltro verde dominante, mogno de apoio, azul-giz de destaque; Alfa Slab One + Inter.
+   LAYOUT: barra da carteira, três modos, abas de formato, grade de mesas, Luck Shot; no jogo a mesa ocupa tudo.
+   >>> Para mudar o visual: variáveis abaixo + src/ui/theme.js (canvas). <<< */
+:root{color-scheme:dark;--fundo:#0a3a25;--fundo2:#0d4a2f;--madeira:#4a1d10;--madeira2:#6b2c17;--tinta:#f6f0e2;--apagado:#bcd3c4;--giz:#45b0ea;--ouro:#e0b33c;--ruim:#ff6b5b;--bom:#5ee08a;--raio:16px;--titulo:"Alfa Slab One",Georgia,serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:#062818}
+html,body{min-height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--fundo2),var(--fundo) 60%,#062818) fixed;color:var(--tinta);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.logo{font-family:var(--titulo);font-weight:400;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:#ffffff1a}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--giz);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn{background:var(--giz);color:#04263a;font-weight:800}
+.btn.alt{background:#ffffff1f;color:var(--tinta)}
+[hidden]{display:none!important}
+.topo{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px max(4vw,12px);padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(var(--madeira2),var(--madeira));box-shadow:0 2px 0 #0006}
+.marca{display:flex;align-items:center;gap:8px}
+.logo{font-size:22px;white-space:nowrap}
+.beta{font-size:11px;font-weight:800;background:var(--ouro);color:#2a1a00;border-radius:6px;padding:1px 6px}
+.carteira{display:flex;gap:8px;align-items:center}
+.saldo{display:flex;align-items:center;gap:8px;background:#0005;border-radius:999px;padding:0 14px 0 6px;font-weight:800;white-space:nowrap}
+.moeda{width:26px;height:26px;border-radius:50%;background:repeating-conic-gradient(var(--ouro) 0 30deg,#fff4 30deg 45deg);box-shadow:inset 0 0 0 4px #8a6512,inset 0 0 0 7px var(--ouro)}
+.faixa{padding:clamp(18px,3vw,36px) max(4vw,14px) 0;max-width:1240px;margin:0 auto}
+.faixa h1{font-size:clamp(30px,4.6vw,48px);margin-bottom:16px}
+.faixa h2{font-size:clamp(26px,3.4vw,40px)}
+.sub{color:var(--apagado);margin:10px 0 14px;max-width:70ch}
+.regras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.regra{display:grid;gap:8px;text-align:left;padding:10px 10px 14px;border-radius:var(--raio);background:#0003;box-shadow:inset 0 0 0 2px #ffffff1c;min-height:0}
+.regra canvas{width:100%;aspect-ratio:1076/576;border-radius:10px}
+.regra b{font-family:var(--titulo);font-weight:400;font-size:20px;padding:0 4px}
+.regra span{color:var(--apagado);font-size:14px;padding:0 4px;line-height:1.35}
+.regra[aria-pressed=true]{background:#ffffff14;box-shadow:inset 0 0 0 3px var(--giz)}
+.abas{display:flex;gap:6px;flex-wrap:wrap;padding:4px;background:#0004;border-radius:14px;width:max-content;max-width:100%}
+.abas button{background:transparent;font-weight:600}
+.abas button[aria-selected=true]{background:var(--tinta);color:#0a3a25}
+.mesas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:12px}
+.mesa{position:relative;text-align:left;display:grid;gap:4px;padding:14px 16px;min-height:118px;border-radius:var(--raio);background:radial-gradient(130% 100% at 30% 0%,#ffffff22,transparent 60%),var(--pano);box-shadow:inset 0 0 0 5px var(--madeira),inset 0 0 0 7px #0004,0 8px 18px #0006}
+.mesa .nm{font-family:var(--titulo);font-size:24px;white-space:nowrap}
+.mesa .linha{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#ffffffcc}
+.mesa .linha b{color:#fff;white-space:nowrap}
+.mesa .falta{font-size:13px;color:#ffd9a0}
+.tacos{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;color:var(--apagado);font-size:14px}
+.tacos button{display:grid;text-align:left;line-height:1.2;padding:6px 14px;background:#0004}
+.tacos button small{color:var(--apagado)}
+.tacos button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--giz)}
+.luck{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,4fr);gap:24px;align-items:center;padding:clamp(18px,3vw,32px);border-radius:22px;background:radial-gradient(100% 120% at 100% 0%,#1d5f93,#0f3352 70%);box-shadow:inset 0 0 0 6px var(--madeira),0 10px 24px #0007}
+.luck p{color:#d4e6f5;margin:10px 0 14px;max-width:56ch}
+.pilulas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pilulas span{font-weight:800;background:#0006;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.fichas{display:flex;flex-wrap:wrap;gap:10px}
+.ficha{width:66px;height:66px;border-radius:50%;padding:0;font-weight:800;font-size:14px;color:#2a1a00;background:repeating-conic-gradient(var(--ouro) 0 30deg,#fff8 30deg 45deg);box-shadow:inset 0 0 0 6px #8a6512,inset 0 0 0 10px var(--ouro),0 4px 10px #0007;white-space:nowrap}
+.luckStats{font-size:14px;color:#d4e6f5}
+.luckStats b{font-size:18px;color:#fff}
+.rodape{color:var(--apagado);font-size:13px;text-align:center;padding:28px 16px max(24px,env(safe-area-inset-bottom))}
+/* jogo */
+#jogo{position:fixed;inset:0;z-index:10;display:grid;grid-template-rows:auto minmax(0,1fr);background:radial-gradient(90% 70% at 50% 40%,#173326,#070f0b)}
+.hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top));background:linear-gradient(var(--madeira2),var(--madeira))}
+.time{display:grid;gap:2px;padding:4px 10px;border-radius:10px;font-size:13px;line-height:1.25;opacity:.62;transition:opacity .2s}
+.time.on{opacity:1;box-shadow:inset 0 0 0 2px var(--giz);background:#0003}
+.time.dir{text-align:right}
+.time .nomes{display:flex;flex-wrap:wrap;gap:0 10px;font-weight:800}
+.time.dir .nomes{justify-content:flex-end}
+.time .nomes span{opacity:.55;font-weight:600}
+.time .nomes span.vez{opacity:1;font-weight:800}
+.time .info{display:flex;gap:4px;align-items:center;flex-wrap:wrap;color:var(--apagado)}
+.time.dir .info{justify-content:flex-end}
+.bolinha{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #0006}
+.bolinha.st{background:linear-gradient(#fff 0 28%,var(--c) 28% 72%,#fff 72%)}
+.centro{display:grid;text-align:center;line-height:1.2;white-space:nowrap}
+.centro small{font-size:11px;color:var(--apagado)}
+.centro b{font-size:15px;color:var(--ouro)}
+#relogio{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+#relogio.urgente{color:var(--ruim)}
+.palco{display:flex;min-height:0}
+.mesaWrap{position:relative;flex:1;min-height:0;touch-action:none}
+.mesaWrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#msg{position:absolute;left:50%;top:8px;transform:translateX(-50%);max-width:92%;background:#000c;border-radius:14px;padding:7px 14px;font-size:14px;font-weight:600;text-align:center;pointer-events:none;transition:opacity .3s}
+.visadas{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:999px;background:#000c;max-width:96%;flex-wrap:wrap;justify-content:center}
+.visadas small{font-size:12px;color:var(--apagado);padding:0 4px;white-space:nowrap}
+.visadas .bv{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;background:var(--c);font-size:13px;font-weight:800;color:#111;box-shadow:inset 0 0 0 7px var(--c),inset 0 0 0 20px #f8f5ec}
+.visadas .bv[aria-pressed=true]{outline:3px solid #ffd447;outline-offset:2px}
+.visadas .passa{min-height:34px;font-size:13px;padding:0 12px}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 10px max(10px,env(safe-area-inset-bottom));width:88px}
+.efeito{position:relative;flex:none;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8d2c2 70%,#a9a290);box-shadow:0 3px 8px #0008;touch-action:none;cursor:crosshair}
+.efeito::before,.efeito::after{content:"";position:absolute;background:#0002}
+.efeito::before{left:50%;top:6px;bottom:6px;width:1px}
+.efeito::after{top:50%;left:6px;right:6px;height:1px}
+.efeito i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#d42a2a;box-shadow:0 0 0 2px #fff;left:50%;top:50%}
+.fino{display:flex;flex-direction:column;gap:6px}
+.fino button{width:52px;padding:0;font-size:18px}
+.forca{position:relative;flex:1;width:52px;border-radius:26px;background:#0008;box-shadow:inset 0 0 0 2px #ffffff30;touch-action:none;overflow:hidden;cursor:ns-resize}
+.forca .fill{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(var(--giz),#ffd447 60%,var(--ruim))}
+.forca .lbl{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:800;writing-mode:vertical-rl;color:#ffffffb0;pointer-events:none}
+@media (orientation:portrait){
+ .palco{flex-direction:column}
+ .ctl{flex-direction:row;width:auto;height:88px}
+ .efeito{width:60px;height:60px}
+ .forca{height:52px;flex:1;width:auto;cursor:ew-resize}
+ .forca .fill{top:0;bottom:0;left:0;height:auto;width:0;background:linear-gradient(90deg,var(--giz),#ffd447 60%,var(--ruim))}
+ .forca .lbl{writing-mode:horizontal-tb}
+ .fino{flex-direction:row}
+}
+/* modais */
+.modal,.busca{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:#000b}
+.cartao{width:min(440px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border-radius:20px;background:linear-gradient(var(--fundo2),#082a1b);box-shadow:inset 0 0 0 6px var(--madeira),0 20px 40px #000a;text-align:center}
+.cartao h2{font-size:30px;margin-bottom:8px}
+.cartao p{color:var(--apagado);margin:0 0 16px}
+.cartao .acoes{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.cartao .grande{font-family:var(--titulo);font-size:40px;color:var(--ouro);margin:4px 0 8px}
+.cartao .selo{display:inline-block;font-size:12px;font-weight:800;color:#06311b;background:var(--bom);border-radius:999px;padding:2px 10px;margin-bottom:12px}
+.aviso{font-size:13px;font-weight:600;background:#ffd44722;color:#ffe9a8;border-radius:10px;padding:8px 10px;margin-bottom:14px}
+.valores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.valores button[aria-pressed=true]{background:var(--tinta);color:#0a3a25;font-weight:800}
+.campo{display:flex;align-items:center;gap:8px;margin-bottom:14px;background:#0005;border-radius:12px;padding:0 12px}
+.campo input{flex:1;min-height:44px;border:0;background:transparent;font-size:16px}
+.pix{font:13px/1.4 ui-monospace,monospace;word-break:break-all;background:#0006;border-radius:10px;padding:10px;text-align:left;margin-bottom:12px}
+.extrato{list-style:none;margin:0 0 14px;padding:0;text-align:left}
+.extrato li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14;font-size:14px}
+.extrato li small{display:block;color:var(--apagado);font-size:12px}
+.extrato .mais{color:var(--bom);font-weight:800;white-space:nowrap}
+.extrato .menos{color:var(--tinta);white-space:nowrap}
+.assentos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.assentos div{padding:10px;border-radius:12px;background:#0004;font-size:14px}
+.assentos div.t1{background:#ffffff10}
+@media(max-width:700px){.regras{grid-template-columns:minmax(0,1fr)}.regra{grid-template-columns:120px minmax(0,1fr);align-items:center}.regra canvas{grid-row:span 2}.luck{grid-template-columns:minmax(0,1fr)}.logo{font-size:18px}.hud{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:4px}.time{padding:3px 6px;font-size:12px}}
+@media(max-width:600px){#msg{font-size:13px}.abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.abas button{padding:0 6px;font-size:14px}.regra span{font-size:13px}.regra{grid-template-columns:104px minmax(0,1fr)}}
+@media(max-width:440px){.logo{font-size:16px}.saldo .moeda{display:none}.saldo{padding:0 12px}.carteira .btn{padding:0 12px}.topo{gap:6px}}
+@media(max-width:440px){.beta{display:none}}
+@media(max-width:380px){.logo{font-size:15px}.saldo,.carteira .btn{padding:0 9px;font-size:13px}}
+.marca{min-width:0;display:flex;align-items:center;gap:6px}.marca .logo{overflow:hidden;text-overflow:ellipsis}.carteira{flex-shrink:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+
+<header class="topo">
+ <div class="marca"><span class="logo">Taco de Ouro</span><span class="beta">BETA</span></div>
+ <div class="carteira">
+  <button id="btExtrato" class="saldo" aria-label="Ver extrato"><span class="moeda"></span><span id="saldo">R$ 0,00</span></button>
+  <button id="btDepositar" class="btn">Depositar</button>
+ </div>
+</header>
+
+<main id="lobby">
+ <section class="faixa">
+  <h1>Escolha o jogo</h1>
+  <div class="regras" id="regras"></div>
+ </section>
+ <section class="faixa">
+  <div class="abas" id="formatos" role="tablist" aria-label="Formato"></div>
+  <p class="sub" id="formatoInfo"></p>
+  <div class="mesas" id="mesas"></div>
+  <div class="tacos" id="tacos"></div>
+ </section>
+ <section class="faixa">
+  <div class="luck">
+   <div>
+    <h2>Luck Shot</h2>
+    <p>Pague a entrada e ganhe uma tacada. Cada caçapa recebe um multiplicador sorteado. Encaçape a bola dourada e leve a entrada vezes o multiplicador daquela caçapa. Se a branca cair ou a dourada ficar na mesa, perde a entrada.</p>
+    <div class="pilulas" id="multsLista"></div>
+    <div class="fichas" id="fichas"></div>
+   </div>
+   <div class="luckStats" id="luckStats"></div>
+  </div>
+ </section>
+ <footer class="rodape">Versão beta · dinheiro de teste, nenhum pagamento real · proibido para menores de 18 anos</footer>
+</main>
+
+<section id="jogo" hidden>
+ <div class="hud">
+  <button id="sair" aria-label="Sair da mesa">←</button>
+  <div class="time" id="t0"></div>
+  <div class="centro"><small id="hRegra"></small><b id="hPremio"></b><span id="relogio"></span></div>
+  <div class="time dir" id="t1"></div>
+ </div>
+ <div class="palco">
+  <div class="mesaWrap" id="wrap">
+   <canvas id="cv"></canvas>
+   <div id="msg"></div>
+   <div class="visadas" id="visadas" hidden></div>
+  </div>
+  <div class="ctl">
+   <div class="efeito" id="efeito" role="slider" aria-label="Efeito na branca: arraste o ponto; toque duplo zera" tabindex="0"><i id="efeitoPonto"></i></div>
+   <div class="fino"><button id="esq" aria-label="Ajuste fino da mira, anti-horário">↺</button><button id="dir" aria-label="Ajuste fino da mira, horário">↻</button></div>
+   <div class="forca" id="forca" aria-label="Barra de força: arraste e solte para tacar"><div class="fill" id="fill"></div><div class="lbl">PUXE E SOLTE</div></div>
+  </div>
+ </div>
+</section>
+
+<div class="busca" id="busca" hidden><div class="cartao"><h2 id="buscaTit">Procurando adversário…</h2><div class="assentos" id="buscaAssentos"></div></div></div>
+<div class="modal" id="modal" hidden><div class="cartao" id="modalCard" role="dialog" aria-modal="true"></div></div>
+
+<script type="module">
+// Gerado por sinuca/tools/bundle.js — não edite. Fonte em sinuca/src/.
+const __reg = {}, __cache = new Map();
+function __mod(id) { if (!__cache.has(id)) { const f = __reg[id]; if (!f) throw new Error('Módulo ausente: ' + id); __cache.set(id, f()); } return __cache.get(id); }
+__reg["ui/app.js"] = () => {
+/**
+ * Interface: telas, entrada (toque e mouse), laço de animação.
+ * Regras, física e bot vêm do motor; dinheiro e resultado vêm da api.
+ */
+
+const { W, H, R, RAIL, TACOS, FISICA, RELOGIO_TACADA, CACAPAS, LUCK } = __mod("engine/config.js");
+const { criaPartida, assentoDaVez, iniciaTacada, avanca, concluiTacada, validaTacada, opcoesVisada, alvosLegais, precisaCacapa, castigoAtual, podeRecusar, recusar, estourouTempo, regraDe, REGRAS } = __mod("engine/match.js");
+const { lancaRaio, criaMundo, tacar, passo, continua } = __mod("engine/physics.js");
+const { colocacaoValida, ZONAS } = __mod("engine/rules/comum.js");
+const { planejaBot } = __mod("engine/bot.js");
+const { criaLuck, DOURADA } = __mod("engine/luck.js");
+const { criaRng, sementeNova } = __mod("engine/rng.js");
+const { criaApi, armazemNavegador, FORMATOS, DEPOSITO_MIN, DEPOSITO_MAX } = __mod("services/api.js");
+const { TEMA } = __mod("ui/theme.js");
+const { desenhaMesa, desenhaGuia, desenhaTaco } = __mod("ui/render.js");
+const { acordaSom, som } = __mod("ui/sound.js");
+
+{
+  const api = criaApi(armazemNavegador());
+  const cat = api.catalogo();
+  const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
+  const moeda = (/** @type {number} */ c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const curta = (/** @type {number} */ c) => (c % 100 === 0 ? `R$ ${(c / 100).toLocaleString('pt-BR')}` : moeda(c));
+  const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
+  const dorme = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+  /** Cria elemento com texto seguro. @param {string} tag @param {Record<string,string>} [at] @param {(string|Node)[]} [filhos] */
+  function el(tag, at = {}, filhos = []) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(at)) { if (k === 'class') e.className = v; else if (k === 'style') e.setAttribute('style', v); else e.setAttribute(k, v); }
+    for (const f of filhos) e.append(f);
+    return e;
+  }
+  const NOME_REGRA = { sinuca: 'Sinuca brasileira', '8ball': '8-ball', '9ball': '9-ball' };
+
+  /** @type {{ regra:'sinuca'|'8ball'|'9ball', formato:'1v1'|'2v2'|'bot', taco:keyof typeof TACOS, perfil:any }} */
+  const L = { regra: 'sinuca', formato: '1v1', taco: 'padrao', perfil: { saldo: 0, stats: { v: 0, d: 0, luckN: 0, luckPago: 0, luckGanho: 0 } } };
+  try { const s = JSON.parse(localStorage.getItem('tacoDeOuro.lobby') ?? '{}'); if (s.regra in REGRAS) L.regra = s.regra; if (s.formato in FORMATOS) L.formato = s.formato; if (s.taco in TACOS) L.taco = s.taco; } catch { /* sem preferências */ }
+  const lembra = () => { try { localStorage.setItem('tacoDeOuro.lobby', JSON.stringify({ regra: L.regra, formato: L.formato, taco: L.taco })); } catch { /* ok */ } };
+
+  // ===================== modal e avisos =====================
+  /** @param {{titulo:string, texto?:string, grande?:string, selo?:string, corpo?:Node[], acoes?:[string, ()=>void, boolean?][]}} o */
+  function modal(o) {
+    const c = $('modalCard'); c.replaceChildren();
+    c.append(el('h2', {}, [o.titulo]));
+    if (o.grande) c.append(el('div', { class: 'grande' }, [o.grande]));
+    if (o.selo) c.append(el('div', { class: 'selo' }, [o.selo]));
+    if (o.texto) c.append(el('p', {}, [o.texto]));
+    for (const n of o.corpo ?? []) c.append(n);
+    if (o.acoes?.length) {
+      const a = el('div', { class: 'acoes' });
+      o.acoes.forEach(([rot, f, desab], i) => { const b = el('button', { class: i ? 'btn alt' : 'btn' }, [rot]); /** @type {HTMLButtonElement} */ (b).disabled = !!desab; b.onclick = () => { fechaModal(); f(); }; a.append(b); });
+      c.append(a);
+    }
+    $('modal').hidden = false;
+    /** @type {HTMLElement|null} */ (c.querySelector('button'))?.focus();
+  }
+  const fechaModal = () => { $('modal').hidden = true; };
+  const erro = (/** @type {unknown} */ e) => modal({ titulo: 'Ops', texto: e instanceof Error ? e.message : String(e), acoes: [['Ok', () => {}]] });
+  let toastT = 0;
+  function toast(/** @type {string} */ t, ms = 2600) { const m = $('msg'); m.textContent = t; m.style.opacity = '1'; clearTimeout(toastT); toastT = setTimeout(() => { m.style.opacity = '0'; }, ms); }
+
+  // ===================== carteira =====================
+  async function atualizaPerfil() {
+    L.perfil = await api.perfil();
+    $('saldo').textContent = moeda(L.perfil.saldo);
+    montaLobby();
+  }
+
+  function depositar() {
+    let valor = 5000;
+    const valores = el('div', { class: 'valores' });
+    const inp = /** @type {HTMLInputElement} */ (el('input', { type: 'number', inputmode: 'decimal', min: String(DEPOSITO_MIN / 100), max: String(DEPOSITO_MAX / 100), step: '1', 'aria-label': 'Outro valor em reais', placeholder: 'Outro valor' }));
+    const marca = () => valores.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(/** @type {HTMLElement} */ (b).dataset.v) === valor)));
+    for (const v of [1000, 2000, 5000, 10000, 20000, 50000]) {
+      const b = el('button', { 'data-v': String(v) }, [curta(v)]);
+      b.onclick = () => { valor = v; inp.value = ''; marca(); };
+      valores.append(b);
+    }
+    inp.oninput = () => { valor = Math.round(Number(inp.value) * 100); marca(); };
+    marca();
+    modal({
+      titulo: 'Depositar',
+      corpo: [el('div', { class: 'aviso' }, ['Modo teste: nenhum pagamento real é feito.']), valores, el('label', { class: 'campo' }, ['R$', inp]), el('p', {}, [`Pix · mínimo ${curta(DEPOSITO_MIN)}, máximo ${curta(DEPOSITO_MAX)}`])],
+      acoes: [['Gerar Pix', async () => {
+        try { mostraPix(await api.criarDeposito({ valor })); } catch (e) { erro(e); }
+      }], ['Cancelar', () => {}]],
+    });
+  }
+  /** @param {{id:string, valor:number, copiaECola:string}} dep */
+  function mostraPix(dep) {
+    const copiar = el('button', { class: 'btn alt' }, ['Copiar código']);
+    copiar.onclick = async () => { try { await navigator.clipboard.writeText(dep.copiaECola); copiar.textContent = 'Copiado'; } catch { copiar.textContent = 'Não deu para copiar'; } };
+    modal({
+      titulo: `Pix de ${curta(dep.valor)}`,
+      corpo: [el('div', { class: 'aviso' }, ['Modo teste: o código abaixo é falso. Use "Simular pagamento".']), el('div', { class: 'pix' }, [dep.copiaECola]), el('div', { class: 'acoes', style: 'margin-bottom:14px' }, [copiar])],
+      acoes: [['Simular pagamento', async () => {
+        try { await api.confirmarDepositoTeste(dep.id); await atualizaPerfil(); modal({ titulo: 'Depósito confirmado', grande: `+${moeda(dep.valor)}`, texto: `Saldo: ${moeda(L.perfil.saldo)}`, acoes: [['Jogar', () => {}]] }); } catch (e) { erro(e); }
+      }], ['Fechar', () => {}]],
+    });
+  }
+  async function extrato() {
+    const itens = await api.extrato();
+    const ul = el('ul', { class: 'extrato' });
+    if (!itens.length) ul.append(el('li', {}, ['Nenhuma movimentação ainda.']));
+    for (const i of itens) {
+      const quando = new Date(i.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      ul.append(el('li', {}, [el('div', {}, [i.desc, el('small', {}, [`${quando} · saldo ${moeda(i.saldo)}`])]), el('span', { class: i.valor > 0 ? 'mais' : 'menos' }, [(i.valor > 0 ? '+' : '−') + moeda(Math.abs(i.valor))])]));
+    }
+    const s = L.perfil.stats;
+    modal({ titulo: 'Extrato', texto: `Saldo ${moeda(L.perfil.saldo)} · ${s.v} vitórias, ${s.d} derrotas`, corpo: [ul], acoes: [['Fechar', () => {}], ['Depositar', depositar]] });
+  }
+  $('btDepositar').onclick = () => { acordaSom(); depositar(); };
+  $('btExtrato').onclick = () => { extrato().catch(erro); };
+
+  // ===================== lobby =====================
+  /** Desenha uma prévia da mesa num canvas pequeno. @param {HTMLCanvasElement} cv @param {string} regra @param {import('../engine/physics.js').Bola[]} bolas */
+  function previa(cv, regra, bolas) {
+    const r = cv.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), s = r.width / (W + 2 * RAIL);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const c = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
+    c.setTransform(dpr * s, 0, 0, dpr * s, RAIL * s * dpr, RAIL * s * dpr);
+    desenhaMesa(c, { regra, pano: TEMA.pano[/** @type {'sinuca'} */ (regra)], bolas, rot: 0 });
+  }
+  const PREVIAS = Object.fromEntries(Object.keys(REGRAS).map((k) => [k, REGRAS[/** @type {'sinuca'} */ (k)].monta(criaRng(7)).bolas]));
+
+  function montaLobby() {
+    // modos de jogo
+    const rg = $('regras');
+    if (!rg.childElementCount) {
+      for (const k of /** @type {const} */ (['sinuca', '8ball', '9ball'])) {
+        const b = el('button', { class: 'regra', 'data-r': k }, [el('canvas', { 'aria-hidden': 'true' }), el('b', {}, [NOME_REGRA[k]]), el('span', {}, [REGRAS[k].resumo])]);
+        b.onclick = () => { L.regra = k; lembra(); montaLobby(); };
+        rg.append(b);
+      }
+    }
+    rg.querySelectorAll('.regra').forEach((b) => b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).dataset.r === L.regra)));
+    rg.querySelectorAll('canvas').forEach((cv) => { const k = /** @type {HTMLElement} */ (cv.parentElement).dataset.r ?? 'sinuca'; previa(/** @type {HTMLCanvasElement} */ (cv), k, PREVIAS[k]); });
+    // formatos
+    const ab = $('formatos');
+    ab.replaceChildren(...Object.entries(FORMATOS).map(([k, f]) => {
+      const b = el('button', { role: 'tab', 'aria-selected': String(k === L.formato) }, [f.nome]);
+      b.onclick = () => { L.formato = /** @type {'1v1'} */ (k); lembra(); montaLobby(); };
+      return b;
+    }));
+    $('formatoInfo').textContent = {
+      '1v1': 'Você contra outro jogador. No beta, o adversário é um bot de teste até o modo online ficar pronto.',
+      '2v2': 'Você e um parceiro contra dois. A vez alterna: você, rival, parceiro, rival. No beta, os outros três são bots de teste.',
+      bot: 'Treino grátis contra o bot, em cinco níveis. Escolha o seu taco abaixo.',
+    }[L.formato];
+    // mesas
+    const ms = $('mesas'); ms.replaceChildren();
+    const pano = TEMA.pano[L.regra];
+    if (L.formato === 'bot') {
+      for (const n of cat.niveis) {
+        const b = el('button', { class: 'mesa', style: `--pano:${pano}` }, [el('span', { class: 'nm' }, [n.nome]), el('span', { class: 'linha' }, ['Nível', el('b', {}, [`${n.nivel} de 5`])]), el('span', { class: 'linha' }, ['Entrada', el('b', {}, ['grátis'])])]);
+        b.onclick = () => { acordaSom(); jogar({ regra: L.regra, formato: 'bot', aposta: 0, nivel: n.nivel }); };
+        ms.append(b);
+      }
+    } else {
+      for (const a of cat.apostas) {
+        const falta = a > L.perfil.saldo;
+        const b = el('button', { class: 'mesa', style: `--pano:${pano}` }, [
+          el('span', { class: 'nm' }, [a ? curta(a) : 'Grátis']),
+          el('span', { class: 'linha' }, ['Entrada', el('b', {}, [a ? curta(a) : 'grátis'])]),
+          el('span', { class: 'linha' }, [L.formato === '2v2' ? 'Prêmio p/ jogador' : 'Prêmio', el('b', {}, [a ? moeda(cat.premio(a)) : '—'])]),
+        ]);
+        if (falta) b.append(el('span', { class: 'falta' }, ['Saldo insuficiente · depositar']));
+        b.onclick = () => { acordaSom(); if (falta) depositar(); else jogar({ regra: L.regra, formato: L.formato, aposta: a }); };
+        ms.append(b);
+      }
+    }
+    // tacos
+    const tc = $('tacos'); tc.replaceChildren(el('span', {}, ['Taco nas mesas grátis:']));
+    for (const t of Object.values(TACOS)) {
+      const b = el('button', { 'aria-pressed': String(t.id === L.taco) }, [t.nome, el('small', {}, [`força ${Math.round(t.forca * 100)} · efeito ${Math.round(t.efeito * 100)} · mira ${Math.round(t.mira * 100)}`])]);
+      b.onclick = () => { L.taco = /** @type {'padrao'} */ (t.id); lembra(); montaLobby(); };
+      tc.append(b);
+    }
+    tc.append(el('span', {}, ['Nas mesas pagas todos jogam com o Padrão.']));
+    // luck
+    $('multsLista').replaceChildren(...[...new Set(LUCK.MULTIPLICADORES)].map((m) => el('span', {}, [`x${String(m).replace('.', ',')}`])));
+    $('fichas').replaceChildren(...cat.luck.map((v) => {
+      const b = el('button', { class: 'ficha', 'aria-label': `Luck Shot de ${curta(v)}` }, [curta(v).replace('R$ ', '')]);
+      b.onclick = () => { acordaSom(); if (v > L.perfil.saldo) depositar(); else jogarLuck(v); };
+      return b;
+    }));
+    const s = L.perfil.stats;
+    $('luckStats').replaceChildren(
+      el('p', {}, [el('b', {}, [String(s.luckN)]), ' tacadas · pago ', el('b', {}, [moeda(s.luckPago)]), ' · ganho ', el('b', {}, [moeda(s.luckGanho)])]),
+      el('p', {}, ['Retorno observado: ', el('b', {}, [s.luckPago ? `${(s.luckGanho / s.luckPago * 100).toFixed(1).replace('.', ',')}%` : '—'])]),
+    );
+  }
+
+  // ===================== mesa: estado =====================
+  /**
+   * @type {null | {
+   *  tipo:'partida'|'luck', m?:import('../engine/match.js').Partida, partidaId?:string, cfg?:any, aposta:number, premio:number,
+   *  luck?:{id:string, est:ReturnType<typeof criaLuck>, entrada:number, pedido:Promise<any>|null, cacapa:number|null}, mundo:import('../engine/physics.js').Mundo,
+   *  mira:{ang:number, forca:number, ex:number, ey:number}, cantada:number|null, sugerida:number|null, rolando:boolean, acc:number,
+   *  relogio:number|null, bot:null|{a0:number, da:number, t0:number, t:import('../engine/match.js').Tacada}, pensando:boolean, rngBot:{s:number}, fim:boolean
+   * }}
+   */
+  let J = null;
+  const cv = /** @type {HTMLCanvasElement} */ ($('cv'));
+  const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
+  let M = new DOMMatrix(), MI = new DOMMatrix(), rot = 0;
+
+  function layout() {
+    const r = $('wrap').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const TW = W + 2 * RAIL + 8, TH = H + 2 * RAIL + 8, retrato = r.height > r.width * 1.05;
+    rot = retrato ? Math.PI / 2 : 0;
+    const s = retrato ? Math.min(r.width / TH, r.height / TW) : Math.min(r.width / TW, r.height / TH);
+    M = new DOMMatrix().translate(r.width / 2, r.height / 2).rotate(retrato ? 90 : 0).scale(s).translate(-W / 2, -H / 2);
+    MI = M.inverse();
+    pintaForca(); pintaEfeito();
+  }
+  addEventListener('resize', () => { if (J) layout(); else montaLobby(); });
+
+  const branca = () => /** @type {import('../engine/physics.js').Bola} */ (J?.mundo.bolas.find((b) => b.n === 0));
+  const assento = () => (J?.m ? J.m.assentos[assentoDaVez(J.m)] : null);
+  /** O jogador deste aparelho pode mexer agora? */
+  function podeAgir() {
+    if (!J || J.rolando || J.fim) return false;
+    if (J.tipo === 'luck') return !J.luck?.pedido;
+    const m = /** @type {NonNullable<typeof J.m>} */ (J.m);
+    return m.fase === 'mira' && assento()?.ctrl === 'local' && !J.bot && !J.pensando;
+  }
+
+  function mostraJogo() {
+    $('lobby').hidden = true; document.querySelector('.topo')?.setAttribute('hidden', '');
+    $('jogo').hidden = false; fechaModal();
+    layout();
+  }
+  function voltaLobby() {
+    J = null;
+    $('jogo').hidden = true; $('busca').hidden = true; fechaModal();
+    document.querySelector('.topo')?.removeAttribute('hidden');
+    $('lobby').hidden = false;
+    atualizaPerfil().catch(erro);
+  }
+
+  // ===================== partida =====================
+  /** @param {{regra:'sinuca'|'8ball'|'9ball', formato:'1v1'|'2v2'|'bot', aposta:number, nivel?:number}} cfg */
+  async function jogar(cfg) {
+    $('buscaTit').textContent = cfg.formato === 'bot' ? 'Preparando a mesa…' : 'Procurando adversário…';
+    $('buscaAssentos').replaceChildren();
+    $('busca').hidden = false;
+    let r;
+    try { r = await api.entrarNaMesa({ ...cfg, taco: L.taco }); } catch (e) { $('busca').hidden = true; erro(e); return; }
+    $('buscaTit').textContent = cfg.formato === '2v2' ? 'Times formados' : 'Mesa pronta';
+    $('buscaAssentos').replaceChildren(...r.config.assentos.map((/** @type {any} */ a) => el('div', { class: `t${a.time}` }, [a.nome])));
+    await dorme(900);
+    $('busca').hidden = true;
+    const m = criaPartida(r.config);
+    J = { tipo: 'partida', m, partidaId: r.partidaId, cfg, aposta: r.aposta, premio: r.premio, mundo: m.mundo, mira: { ang: 0, forca: 0, ex: 0, ey: 0 }, cantada: null, sugerida: null, rolando: false, acc: 0, relogio: null, bot: null, pensando: false, rngBot: criaRng(sementeNova()), fim: false };
+    mostraJogo();
+    iniciaVez(true);
+    atualizaPerfil().catch(() => {});
+  }
+
+  /** Começa a vez de quem joga agora. */
+  function iniciaVez(primeira = false) {
+    if (!J?.m) return;
+    const m = J.m;
+    J.mundo = m.mundo;
+    J.mira.forca = 0; J.mira.ex = 0; J.mira.ey = 0; J.cantada = null;
+    pintaEfeito(); pintaForca();
+    const c = branca(), alvo = m.mundo.bolas.find((b) => !b.fora && b.n === (m.visada ?? alvosLegais(m)[0]));
+    if (c && alvo) J.mira.ang = Math.atan2(alvo.y - c.y, alvo.x - c.x);
+    const s = /** @type {import('../engine/match.js').Assento} */ (assento());
+    hud(); visadas();
+    if (s.ctrl === 'bot') { J.relogio = null; vezDoBot(); return; }
+    J.relogio = performance.now() + RELOGIO_TACADA * 1000;
+    const quem = J.m.ordem[J.m.time].length > 1 ? `${s.nome}, sua vez` : 'Sua vez';
+    if (m.bolaNaMao) toast(`${primeira ? 'Saída. ' : ''}${quem}: bola na mão — arraste a branca (${ZONAS[m.bolaNaMao].nome})`, 4000);
+    else if (precisaCacapa(m)) toast('Na 8: toque numa caçapa para cantar', 3500);
+    else if (!primeira) toast(quem, 1500);
+  }
+
+  function vezDoBot() {
+    if (!J?.m) return;
+    const m = J.m, s = /** @type {import('../engine/match.js').Assento} */ (assento());
+    J.pensando = true;
+    toast(`${s.nome} está pensando…`, 1500);
+    setTimeout(() => {
+      if (!J || J.m !== m || m.fase !== 'mira') return;
+      const t = planejaBot(m, s.nivel ?? 2, J.rngBot);
+      const c = branca();
+      if (t.branca && c) { c.x = t.branca.x; c.y = t.branca.y; }
+      if (t.visada != null) m.visada = t.visada;
+      if (t.cacapa != null) J.cantada = t.cacapa;
+      J.pensando = false;
+      const da = ((t.ang - J.mira.ang) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      J.bot = { a0: J.mira.ang, da, t0: performance.now(), t };
+      visadas();
+    }, 450);
+  }
+
+  /** @param {import('../engine/match.js').Tacada} t */
+  function dispara(t) {
+    if (!J?.m) return;
+    try { iniciaTacada(J.m, t); } catch (e) { toast(e instanceof Error ? e.message : String(e)); return; }
+    J.m.mundo.aoSom = som;
+    J.relogio = null; J.rolando = true; J.acc = 0; J.mira.forca = 0;
+    visadas(); pintaForca();
+  }
+
+  function tacaHumano() {
+    if (!J) return;
+    if (J.tipo === 'luck') return tacaLuck();
+    const m = /** @type {NonNullable<typeof J.m>} */ (J.m);
+    /** @type {import('../engine/match.js').Tacada} */
+    const t = { ang: J.mira.ang, forca: J.mira.forca, efeitoX: J.mira.ex, efeitoY: J.mira.ey };
+    const c = branca();
+    if (m.bolaNaMao && c) t.branca = { x: c.x, y: c.y };
+    if (opcoesVisada(m)) t.visada = m.visada ?? undefined;
+    if (precisaCacapa(m)) t.cacapa = J.cantada ?? J.sugerida ?? undefined;
+    const e = validaTacada(m, t);
+    if (e) { toast(e); return; }
+    dispara(t);
+  }
+
+  /** @param {import('../engine/match.js').Resultado} res */
+  function depoisDaTacada(res) {
+    if (!J?.m) return;
+    const m = J.m;
+    const partes = [];
+    if (res.falta) partes.push(`Falta: ${res.falta}`);
+    partes.push(...res.msgs.filter((x) => !/^venceu|^encaçapou a bola|^fez três|^abandonou/.test(x)));
+    if (m.fase === 'fim') { fimPartida(); return; }
+    const s = /** @type {import('../engine/match.js').Assento} */ (assento());
+    if (!res.continua || res.falta) partes.push(s.ctrl === 'local' ? 'sua vez' : `vez de ${s.nome}`);
+    if (partes.length) toast(partes.join(' · '), 3200);
+    iniciaVez();
+  }
+
+  async function fimPartida() {
+    if (!J?.m || J.fim) return;
+    J.fim = true;
+    const m = J.m, ganhei = m.vencedor === 0, jogo = J;
+    hud();
+    modal({ titulo: 'Conferindo o resultado…', texto: 'O servidor está refazendo a partida a partir das tacadas.' });
+    let r;
+    try { r = await api.finalizarPartida(/** @type {string} */ (jogo.partidaId), m.hist); } catch (e) { erro(e); return; }
+    await atualizaPerfil();
+    const quem = m.assentos[m.ordem[/** @type {0|1} */ (m.vencedor)][0]];
+    const placar = r.placar ? ` Placar ${r.placar[0]} × ${r.placar[1]}.` : '';
+    const motivo = m.motivo.startsWith('venceu') ? '' : ` (${m.motivo})`;
+    modal({
+      titulo: ganhei ? 'Vitória!' : 'Derrota',
+      grande: jogo.aposta ? (ganhei ? `+${moeda(r.premio)}` : `−${moeda(jogo.aposta)}`) : '',
+      selo: `Conferido pelo servidor · ${m.hist.length} jogadas`,
+      texto: `${ganhei ? (m.ordem[0].length > 1 ? 'Seu time venceu' : 'Você venceu') : `${quem.nome.replace(' (bot de teste)', '')}${m.ordem[1].length > 1 ? ' e parceiro venceram' : ' venceu'}`}${motivo}.${placar}`,
+      acoes: [[`Jogar de novo${jogo.aposta ? ` (${curta(jogo.aposta)})` : ''}`, () => jogar(jogo.cfg), jogo.aposta > L.perfil.saldo], ['Voltar ao lobby', voltaLobby]],
+    });
+  }
+
+  // ===================== Luck Shot =====================
+  /** @param {number} entrada */
+  async function jogarLuck(entrada) {
+    let r;
+    try { r = await api.luckEntrar(entrada); } catch (e) { erro(e); return; }
+    const est = criaLuck(r.seed);
+    const mundo = criaMundo(est.bolas.map((b) => ({ ...b })));
+    const [c, o] = mundo.bolas;
+    J = { tipo: 'luck', luck: { id: r.luckId, est, entrada, pedido: null, cacapa: null }, aposta: entrada, premio: 0, mundo, mira: { ang: Math.atan2(o.y - c.y, o.x - c.x), forca: 0, ex: 0, ey: 0 }, cantada: null, sugerida: null, rolando: false, acc: 0, relogio: null, bot: null, pensando: false, rngBot: criaRng(1), fim: false };
+    mostraJogo(); hud(); visadas();
+    toast('Uma tacada: encaçape a dourada na caçapa de maior multiplicador', 4000);
+    atualizaPerfil().catch(() => {});
+  }
+  function tacaLuck() {
+    if (!J?.luck) return;
+    const t = { ang: J.mira.ang, forca: J.mira.forca, efeitoX: J.mira.ex, efeitoY: J.mira.ey };
+    if (t.forca <= 0.02) return;
+    J.luck.pedido = api.luckTacar(J.luck.id, t);   // o servidor resolve; aqui só anima
+    tacar(J.mundo, t, TACOS.padrao);
+    J.mundo.aoSom = som;
+    J.rolando = true; J.acc = 0; J.mira.forca = 0; pintaForca();
+  }
+  async function fimLuck() {
+    if (!J?.luck || J.fim) return;
+    J.fim = true;
+    const jogo = J, l = /** @type {NonNullable<typeof J.luck>} */ (J.luck);
+    let r;
+    try { r = await l.pedido; } catch (e) { erro(e); return; }
+    l.cacapa = r.cacapa;
+    await atualizaPerfil();
+    const txt = r.branca ? 'A branca caiu.' : r.mult ? `Caiu na caçapa x${String(r.mult).replace('.', ',')}!` : r.tocou ? 'A dourada ficou na mesa.' : 'A branca não tocou a dourada.';
+    modal({
+      titulo: r.premio ? 'Acertou!' : 'Não foi dessa vez', grande: r.premio ? `+${moeda(r.premio)}` : `−${moeda(l.entrada)}`, texto: txt, selo: 'Resolvido pelo servidor',
+      acoes: [[`De novo (${curta(l.entrada)})`, () => jogarLuck(l.entrada), l.entrada > L.perfil.saldo], ['Voltar ao lobby', voltaLobby]],
+    });
+    void jogo;
+  }
+
+  // ===================== HUD =====================
+  function hud() {
+    if (!J) return;
+    if (J.tipo === 'luck' && J.luck) {
+      const l = J.luck;
+      $('t0').replaceChildren(el('div', { class: 'nomes' }, [el('span', { class: 'vez' }, ['Você'])]), el('div', { class: 'info' }, [`saldo ${moeda(L.perfil.saldo)}`]));
+      $('t0').className = 'time on';
+      $('t1').replaceChildren(el('div', { class: 'nomes' }, ['Maior prêmio']), el('div', { class: 'info' }, [moeda(l.entrada * Math.max(...l.est.mult))]));
+      $('t1').className = 'time dir';
+      $('hRegra').textContent = 'Luck Shot'; $('hPremio').textContent = `Entrada ${curta(l.entrada)}`; $('relogio').textContent = '';
+      return;
+    }
+    const m = /** @type {NonNullable<typeof J.m>} */ (J.m), pl = regraDe(m).placar(m), vez = assentoDaVez(m);
+    for (const t of /** @type {const} */ ([0, 1])) {
+      const box = $(`t${t}`);
+      box.className = `time${t ? ' dir' : ''}${m.time === t && m.fase !== 'fim' ? ' on' : ''}`;
+      const nomes = el('div', { class: 'nomes' }, m.ordem[t].map((i) => el('span', { class: i === vez && m.fase !== 'fim' ? 'vez' : '' }, [m.assentos[i].nome.replace(' (bot de teste)', ' · bot')])));
+      const info = el('div', { class: 'info' }, [pl[t].texto]);
+      for (const n of pl[t].bolas) { const b = TEMA.bola(m.regra, n); info.append(el('i', { class: `bolinha${b.listrada ? ' st' : ''}`, style: `--c:${b.cor}`, title: `bola ${n}` })); }
+      box.replaceChildren(nomes, info);
+    }
+    $('hRegra').textContent = `${NOME_REGRA[m.regra]} · ${FORMATOS[/** @type {'1v1'} */ (J.cfg.formato)].nome}`;
+    $('hPremio').textContent = J.aposta ? `Prêmio ${moeda(J.premio)}` : 'Grátis';
+  }
+
+  /** Barra de bola visada (sinuca) e botão de passar a vez. */
+  function visadas() {
+    const box = $('visadas');
+    if (!J?.m || J.m.regra !== 'sinuca' || J.m.fase !== 'mira' || J.rolando || J.fim) { box.hidden = true; return; }
+    const m = J.m, ops = opcoesVisada(m) ?? [], local = assento()?.ctrl === 'local';
+    const vez = Math.min(...ops);
+    const filhos = [];
+    const v = m.visada ?? vez;
+    const castigo = castigoAtual(m);
+    filhos.push(el('small', {}, [v === vez ? 'Bola da vez (livre)' : castigo ? `Bola ${v} · castigo ${castigo}` : `Bola ${v} (livre)`]));
+    if (local) {
+      for (const n of ops) {
+        const b = TEMA.bola('sinuca', n);
+        const bt = el('button', { class: 'bv', style: `--c:${b.cor}`, 'aria-pressed': String(n === v), 'aria-label': `Visar bola ${n}` }, [String(n)]);
+        bt.onclick = () => { if (!podeAgir()) return; m.visada = n; visadas(); };
+        filhos.push(bt);
+      }
+      if (podeRecusar(m)) {
+        const p = el('button', { class: 'btn alt passa' }, ['Passar a vez']);
+        p.onclick = () => { if (!podeAgir()) return; recusar(m); toast('Você passou a vez'); iniciaVez(); };
+        filhos.push(p);
+      }
+    }
+    box.replaceChildren(...filhos);
+    box.hidden = false;
+  }
+
+  // ===================== entrada =====================
+  const pontoMesa = (/** @type {PointerEvent} */ e) => { const r = cv.getBoundingClientRect(); return MI.transformPoint(new DOMPoint(e.clientX - r.left, e.clientY - r.top)); };
+  /** @type {null|'branca'|'mira'} */ let arrasto = null;
+  cv.addEventListener('pointerdown', (e) => {
+    acordaSom();
+    if (!podeAgir()) return;
+    cv.setPointerCapture(e.pointerId);
+    const p = pontoMesa(e), c = branca();
+    if (!c) return;
+    const m = J?.m;
+    if (m && precisaCacapa(m)) {
+      const k = CACAPAS.findIndex((q) => Math.hypot(q.x - p.x, q.y - p.y) < 48);
+      if (k >= 0) { /** @type {NonNullable<typeof J>} */ (J).cantada = k; toast(`Caçapa cantada`, 1200); arrasto = null; return; }
+    }
+    arrasto = m?.bolaNaMao && Math.hypot(p.x - c.x, p.y - c.y) < R * 3.5 ? 'branca' : 'mira';
+    move(p);
+  });
+  cv.addEventListener('pointermove', (e) => { if (arrasto && podeAgir()) move(pontoMesa(e)); });
+  const solta = () => { arrasto = null; };
+  cv.addEventListener('pointerup', solta); cv.addEventListener('pointercancel', solta);
+  /** @param {DOMPoint} p */
+  function move(p) {
+    if (!J) return;
+    const c = branca();
+    if (!c) return;
+    if (arrasto === 'branca' && J.m?.bolaNaMao) {
+      const zona = J.m.bolaNaMao;
+      const x = clamp(p.x, R, W - R), y = clamp(p.y, R, H - R);
+      if (colocacaoValida(J.m.mundo.bolas, zona, x, y)) { c.x = x; c.y = y; }
+    } else if (Math.hypot(p.x - c.x, p.y - c.y) > R) J.mira.ang = Math.atan2(p.y - c.y, p.x - c.x);
+  }
+
+  // força
+  const fc = $('forca');
+  /** @type {null|{v:number}} */ let fIni = null;
+  const eixo = (/** @type {PointerEvent} */ e) => { const r = fc.getBoundingClientRect(), vert = r.height > r.width; return { v: vert ? e.clientY : e.clientX, len: (vert ? r.height : r.width) * 0.85 }; };
+  fc.addEventListener('pointerdown', (e) => { acordaSom(); if (!podeAgir()) return; fc.setPointerCapture(e.pointerId); fIni = eixo(e); });
+  fc.addEventListener('pointermove', (e) => { if (!fIni || !J || !podeAgir()) return; const q = eixo(e); J.mira.forca = clamp((q.v - fIni.v) / q.len, 0, 1); pintaForca(); });
+  fc.addEventListener('pointerup', () => { if (!fIni) return; fIni = null; if (J && podeAgir() && J.mira.forca > 0.02) tacaHumano(); if (J) J.mira.forca = 0; pintaForca(); });
+  fc.addEventListener('pointercancel', () => { fIni = null; if (J) J.mira.forca = 0; pintaForca(); });
+  function pintaForca() {
+    const f = $('fill'), p = `${(J ? J.mira.forca : 0) * 100}%`, deitada = fc.clientWidth > fc.clientHeight;
+    f.style.height = deitada ? '' : p; f.style.width = deitada ? p : '';
+  }
+
+  // efeito
+  const ef = $('efeito');
+  /** @param {PointerEvent} e */
+  function poeEfeito(e) {
+    if (!J || !podeAgir()) return;
+    const r = ef.getBoundingClientRect();
+    let x = (e.clientX - r.left - r.width / 2) / (r.width / 2 - 8), y = (e.clientY - r.top - r.height / 2) / (r.height / 2 - 8);
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    J.mira.ex = x; J.mira.ey = -y; pintaEfeito();
+  }
+  let efArrasto = false;
+  ef.addEventListener('pointerdown', (e) => { acordaSom(); ef.setPointerCapture(e.pointerId); efArrasto = true; poeEfeito(e); });
+  ef.addEventListener('pointermove', (e) => { if (efArrasto) poeEfeito(e); });
+  ef.addEventListener('pointerup', () => { efArrasto = false; });
+  ef.addEventListener('dblclick', () => { if (J && podeAgir()) { J.mira.ex = 0; J.mira.ey = 0; pintaEfeito(); } });
+  ef.addEventListener('keydown', (e) => {
+    if (!J || !podeAgir()) return;
+    const d = 0.1, k = e.key;
+    if (k === 'ArrowUp') J.mira.ey += d; else if (k === 'ArrowDown') J.mira.ey -= d; else if (k === 'ArrowLeft') J.mira.ex -= d; else if (k === 'ArrowRight') J.mira.ex += d; else if (k === '0') { J.mira.ex = J.mira.ey = 0; } else return;
+    e.preventDefault(); e.stopPropagation();
+    const l = Math.hypot(J.mira.ex, J.mira.ey); if (l > 1) { J.mira.ex /= l; J.mira.ey /= l; }
+    pintaEfeito();
+  });
+  function pintaEfeito() {
+    const p = $('efeitoPonto'), ex = J ? J.mira.ex : 0, ey = J ? J.mira.ey : 0;
+    const raio = ef.clientWidth / 2 - 8;
+    p.style.left = `${ef.clientWidth / 2 + ex * raio}px`; p.style.top = `${ef.clientHeight / 2 - ey * raio}px`;
+  }
+
+  // ajuste fino
+  let rep = 0;
+  for (const [id, sinal] of /** @type {[string, number][]} */ ([['esq', -1], ['dir', 1]])) {
+    const b = $(id);
+    b.addEventListener('pointerdown', () => { if (!podeAgir()) return; let k = 0; const f = () => { if (J && podeAgir()) J.mira.ang += sinal * (k++ < 8 ? 0.0015 : 0.006); }; f(); clearInterval(rep); rep = setInterval(f, 40); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearInterval(rep));
+  }
+  addEventListener('keydown', (e) => {
+    if (!J || !podeAgir() || e.target === ef) return;
+    const d = e.shiftKey ? 0.0015 : 0.008;
+    if (e.key === 'ArrowLeft') { J.mira.ang -= d; e.preventDefault(); }
+    if (e.key === 'ArrowRight') { J.mira.ang += d; e.preventDefault(); }
+  });
+
+  $('sair').onclick = () => {
+    if (!J || J.fim) return voltaLobby();
+    if (J.tipo === 'luck') { if (J.luck?.pedido) return; modal({ titulo: 'Sair do Luck Shot?', texto: `A entrada de ${moeda(J.aposta)} já foi paga e não volta.`, acoes: [['Sair', voltaLobby], ['Continuar', () => {}]] }); return; }
+    const jogo = J;
+    modal({
+      titulo: 'Sair da mesa?', texto: jogo.aposta ? `Sair conta como derrota: você perde a entrada de ${moeda(jogo.aposta)}.` : 'Sair conta como derrota.',
+      acoes: [['Sair', async () => { jogo.fim = true; try { await api.abandonarPartida(/** @type {string} */ (jogo.partidaId), /** @type {NonNullable<typeof jogo.m>} */ (jogo.m).hist); } catch (e) { erro(e); } voltaLobby(); }], ['Continuar jogando', () => {}]],
+    });
+  };
+
+  // ===================== laço =====================
+  let ult = 0;
+  const turbo = { x: 1 };   // só para testes automatizados
+  /** @param {number} t */
+  function quadro(t) {
+    const dt = Math.min(0.05, (t - ult) / 1000 || 0.016) * turbo.x;
+    ult = t;
+    if (J && !$('jogo').hidden) {
+      // animação de mira do bot
+      if (J.bot) {
+        const b = J.bot, k = clamp((t - b.t0) / 900, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+        J.mira.ang = b.a0 + b.da * Math.min(1, e * 1.4);
+        J.mira.forca = k > 0.6 ? b.t.forca * (k - 0.6) / 0.4 : 0;
+        if (k >= 1) { const tac = b.t; J.bot = null; dispara(tac); }
+      }
+      // física em passo fixo
+      if (J.rolando) {
+        J.acc += dt;
+        let n = Math.floor(J.acc / FISICA.DT);
+        J.acc -= n * FISICA.DT;
+        n = Math.min(n, 80 * turbo.x);
+        if (J.tipo === 'partida' && J.m) {
+          if (!avanca(J.m, n)) { J.rolando = false; depoisDaTacada(concluiTacada(J.m)); }
+        } else {
+          for (let i = 0; i < n && continua(J.mundo); i++) passo(J.mundo);
+          if (!continua(J.mundo)) { J.rolando = false; fimLuck(); }
+        }
+      }
+      // relógio
+      if (J?.relogio && J.m && podeAgir()) {
+        const resta = Math.max(0, (J.relogio - t) / 1000);
+        const r = $('relogio');
+        r.textContent = `${Math.ceil(resta)}s`; r.classList.toggle('urgente', resta < 10);
+        if (resta <= 0) { J.relogio = null; depoisDaTacada(estourouTempo(J.m)); }
+      } else $('relogio').textContent = '';
+      if (J) desenha();
+    }
+    requestAnimationFrame(quadro);
+  }
+
+  function desenha() {
+    if (!J) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const dpr = cv.width / ($('wrap').clientWidth || 1);
+    ctx.setTransform(new DOMMatrix().scale(dpr).multiply(M));
+    const m = J.m, luck = J.luck;
+    const local = J.tipo === 'luck' ? !J.rolando && !J.fim : podeAgir();
+    const pano = TEMA.pano[/** @type {'luck'} */ (J.tipo === 'luck' ? 'luck' : /** @type {NonNullable<typeof m>} */ (m).regra)];
+    const cantar = m && m.fase === 'mira' && precisaCacapa(m);
+    desenhaMesa(ctx, {
+      regra: luck ? 'luck' : /** @type {NonNullable<typeof m>} */ (m).regra, pano, bolas: J.mundo.bolas, rot,
+      mults: luck?.est.mult, cacapaQuente: luck?.cacapa ?? undefined,
+      cantada: cantar ? (J.cantada ?? J.sugerida) : null,
+      zona: local && m?.bolaNaMao ? m.bolaNaMao : null,
+      visada: m && m.regra === 'sinuca' && m.fase === 'mira' ? m.visada : null,
+    });
+    const c = branca();
+    if (!c || c.fora || J.rolando || J.fim) return;
+    if (local) {
+      if (m?.bolaNaMao) { ctx.strokeStyle = '#ffffffaa'; ctx.setLineDash([4, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, R * 2.4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      const raio = lancaRaio(J.mundo.bolas, c.x, c.y, J.mira.ang, 0);
+      const legais = m ? alvosLegais(m) : [DOURADA];
+      const legal = !!raio.bola && (legais.includes(raio.bola.n) || !!m?.rs.saida);
+      const taco = TACOS[m ? m.taco : 'padrao'];
+      desenhaGuia(ctx, c, J.mira.ang, raio, legal, taco.mira);
+      // caçapa sugerida para a cantada: a mais alinhada com a saída da bola-objeto
+      J.sugerida = null;
+      if (cantar && raio.bola) {
+        const ex = c.x + Math.cos(J.mira.ang) * raio.t, ey = c.y + Math.sin(J.mira.ang) * raio.t;
+        const nx = raio.bola.x - ex, ny = raio.bola.y - ey, nl = Math.hypot(nx, ny);
+        let melhor = -2;
+        CACAPAS.forEach((p, k) => { const px = p.x - raio.bola.x, py = p.y - raio.bola.y, d = (px * nx + py * ny) / (nl * Math.hypot(px, py)); if (d > melhor) { melhor = d; J && (J.sugerida = k); } });
+      }
+    }
+    if (local || J.bot) desenhaTaco(ctx, c, J.mira.ang, J.mira.forca);
+  }
+
+  // ===================== início =====================
+  (async () => {
+    try { await api.encerrarAbertas(); await atualizaPerfil(); } catch (e) { erro(e); }
+    requestAnimationFrame(quadro);
+    // @ts-ignore — gancho para testes automatizados
+    window.__taco = { get J() { return J; }, api, jogar, jogarLuck, voltaLobby, dispara, planejaBot, podeAgir, turbo };
+  })();
+  montaLobby();
+}
+
+return {  };
+};
+
+__reg["engine/config.js"] = () => {
+/**
+ * Constantes do motor. Nada aqui sabe de cor, fonte ou pixel: unidades são
+ * "unidades de mesa" (a área de jogo mede 1000 × 500) e segundos.
+ * O visual vive em src/ui/theme.js.
+ */
+
+const W = 1000;
+const H = 500;
+const R = 12;          // raio da bola
+const RAIL = 38;       // largura da borda de madeira (só desenho e limites)
+
+// abertura das caçapas
+const BOCA_CANTO = 34;
+const BOCA_MEIO = 28;
+
+/** Centro e raio de captura de cada caçapa. Ordem: sup-esq, sup-meio, sup-dir, inf-esq, inf-meio, inf-dir. */
+const CACAPAS = [
+  { x: -4, y: -4, r: 24 }, { x: W / 2, y: -12, r: 21 }, { x: W + 4, y: -4, r: 24 },
+  { x: -4, y: H + 4, r: 24 }, { x: W / 2, y: H + 12, r: 21 }, { x: W + 4, y: H + 4, r: 24 },
+];
+
+/** Ponto para onde mirar a bola-objeto em cada caçapa (usado pelo bot e pela cantada). */
+const MIRA_CACAPA = [
+  { x: 2, y: 2 }, { x: W / 2, y: -6, meio: true }, { x: W - 2, y: 2 },
+  { x: 2, y: H - 2 }, { x: W / 2, y: H + 6, meio: true }, { x: W - 2, y: H - 2 },
+];
+
+/** Tabelas (bordas de borracha) como segmentos [x1,y1,x2,y2]. As pontas funcionam como "bicos". */
+const TABELAS = [
+  [BOCA_CANTO, 0, W / 2 - BOCA_MEIO, 0], [W / 2 + BOCA_MEIO, 0, W - BOCA_CANTO, 0],
+  [BOCA_CANTO, H, W / 2 - BOCA_MEIO, H], [W / 2 + BOCA_MEIO, H, W - BOCA_CANTO, H],
+  [0, BOCA_CANTO, 0, H - BOCA_CANTO], [W, BOCA_CANTO, W, H - BOCA_CANTO],
+];
+
+/**
+ * Física. Passo fixo: a mesma tacada dá sempre o mesmo resultado, o que
+ * permite ao servidor refazer a partida a partir das entradas (anti-cheat).
+ */
+const FISICA = {
+  DT: 1 / 600,        // passo fixo (s)
+  MAXV: 2400,         // velocidade da branca com força 100% e taco padrão
+  ROLAMENTO: 250,     // desaceleração rolando (u/s²)
+  ARRASTO: 0.3,       // desaceleração extra proporcional à velocidade (1/s)
+  DESLIZE: 750,       // atrito de deslizamento pano × bola (u/s²) — converte efeito em movimento
+  E_BOLA: 0.95,       // restituição bola × bola
+  E_TABELA: 0.75,     // restituição bola × tabela
+  ATRITO_TABELA: 0.22,// quanto do escorregamento lateral a tabela corrige (efeito lateral)
+  GIRO_LATERAL: 1.25, // efeito máximo (fração da velocidade) com a ponta no limite da bola
+  DECAI_LATERAL: 1.2, // perda do efeito lateral por segundo
+  PARADA: 3,          // abaixo disso a bola para
+  TEMPO_MAX: 40,      // segundos simulados no máximo por tacada
+};
+
+/**
+ * Tacos. Nas mesas pagas todos usam o PADRÃO (regra de igualdade).
+ * forca: multiplica a velocidade máxima · efeito: multiplica o efeito máximo
+ * mira: multiplica o comprimento da linha-guia depois do contato.
+ */
+const TACOS = {
+  padrao: { id: 'padrao', nome: 'Padrão', forca: 1, efeito: 1, mira: 1 },
+  classico: { id: 'classico', nome: 'Clássico', forca: 0.96, efeito: 1.15, mira: 1.2 },
+  carbono: { id: 'carbono', nome: 'Carbono', forca: 1.08, efeito: 1.1, mira: 1.35 },
+};
+
+/** Valores em centavos. 0 = mesa grátis. */
+const APOSTAS = [0, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
+const TAXA_CASA = 0.05;
+
+const LUCK = {
+  ENTRADAS: [500, 1000, 2500, 5000, 10000],
+  MULTIPLICADORES: [1.5, 2, 2, 3, 5, 10],
+};
+
+/** Níveis do bot: desvio da mira (graus), erro de força, candidatos simulados, joga posição? */
+const BOT = [
+  null,
+  { nome: 'Iniciante', erro: 2.2, forca: 0.10, cand: 4, posicao: false, efeito: false },
+  { nome: 'Fácil', erro: 1.6, forca: 0.08, cand: 5, posicao: false, efeito: false },
+  { nome: 'Médio', erro: 1.1, forca: 0.06, cand: 7, posicao: true, efeito: false },
+  { nome: 'Difícil', erro: 0.75, forca: 0.045, cand: 9, posicao: true, efeito: true },
+  { nome: 'Mestre', erro: 0.45, forca: 0.03, cand: 12, posicao: true, efeito: true },
+];
+
+const RELOGIO_TACADA = 40; // segundos por tacada (jogador humano)
+
+return { W, H, R, RAIL, CACAPAS, MIRA_CACAPA, TABELAS, FISICA, TACOS, APOSTAS, TAXA_CASA, LUCK, BOT, RELOGIO_TACADA };
+};
+
+__reg["engine/match.js"] = () => {
+/**
+ * Partida: turnos, times (1v1 e 2v2), bola na mão, validação e histórico.
+ *
+ * Tudo o que muda o estado entra por aqui e fica registrado em `m.hist`.
+ * Como a física tem passo fixo e o sorteio é semeado, `refazPartida(config,
+ * hist)` reconstrói exatamente o mesmo jogo — é o que o servidor usa para
+ * conferir um resultado sem confiar no celular do jogador.
+ */
+
+const { criaMundo, tacar, passo, continua, simula } = __mod("engine/physics.js");
+const { TACOS } = __mod("engine/config.js");
+const { criaRng, inteiro } = __mod("engine/rng.js");
+const { ZONAS, colocacaoValida, lugarNaZona, recolocaNoPe } = __mod("engine/rules/comum.js");
+const { OITO } = __mod("engine/rules/oito.js");
+const { NOVE } = __mod("engine/rules/nove.js");
+const { SINUCA, PENA, decidido } = __mod("engine/rules/sinuca.js");
+
+const REGRAS = { '8ball': OITO, '9ball': NOVE, sinuca: SINUCA };
+
+/**
+ * @typedef {{ nome:string, time:0|1, ctrl:'local'|'bot'|'remoto', nivel?:number }} Assento
+ * @typedef {{ ang:number, forca:number, efeitoX?:number, efeitoY?:number, branca?:{x:number,y:number}, visada?:number, cacapa?:number }} Tacada
+ * @typedef {{ tipo:'tacada', t:Tacada } | { tipo:'recusa' } | { tipo:'tempo' } | { tipo:'abandono', time:0|1 }} Entrada
+ * @typedef {{ falta:string|null, continua:boolean, bolaNaMao:keyof typeof ZONAS|null, reposicionar:number[], vencedor:0|1|null, msgs:string[], repetir?:boolean, proximoTime?:number }} Resultado
+ * @typedef {{
+ *   regra:'8ball'|'9ball'|'sinuca', seed:number, rng:{s:number}, mundo:import('./physics.js').Mundo, rs:any,
+ *   time:0|1, ptr:[number,number], ordem:[number[],number[]], assentos:Assento[],
+ *   bolaNaMao:keyof typeof ZONAS|null, fase:'mira'|'rolando'|'fim', vencedor:0|1|null, motivo:string,
+ *   antes:any, visada:number|null, hist:Entrada[], taco:keyof typeof TACOS, ultimo:Resultado|null, tacadaAtual:Tacada|null, nTacadas:number
+ * }} Partida
+ */
+
+/** @param {Partida} m */
+const regraDe = (m) => REGRAS[m.regra];
+
+/**
+ * @param {{ regra:'8ball'|'9ball'|'sinuca', assentos:Assento[], seed:number, taco?:keyof typeof TACOS }} c
+ * @returns {Partida}
+ */
+function criaPartida(c) {
+  const regra = REGRAS[c.regra];
+  if (!regra) throw new Error(`regra desconhecida: ${c.regra}`);
+  const times = new Set(c.assentos.map((a) => a.time));
+  if (times.size !== 2) throw new Error('a partida precisa de dois times');
+  const rng = criaRng(c.seed);
+  const mont = regra.monta(rng);
+  /** @type {[number[],number[]]} */ const ordem = [[], []];
+  c.assentos.forEach((a, i) => ordem[a.time].push(i));
+  /** @type {Partida} */
+  const m = {
+    regra: c.regra, seed: c.seed, rng, mundo: criaMundo(mont.bolas), rs: mont.rs,
+    time: /** @type {0|1} */ (inteiro(rng, 2)), ptr: [0, 0], ordem, assentos: c.assentos,
+    bolaNaMao: mont.zona, fase: 'mira', vencedor: null, motivo: '', antes: null, visada: null,
+    hist: [], taco: c.taco ?? 'padrao', ultimo: null, tacadaAtual: null, nTacadas: 0,
+  };
+  poeBrancaNaZona(m);
+  m.visada = visadaPadrao(m);
+  return m;
+}
+
+/** Índice do assento que joga agora. @param {Partida} m */
+function assentoDaVez(m) {
+  const lista = m.ordem[m.time];
+  return lista[m.ptr[m.time] % lista.length];
+}
+
+/** @param {Partida} m */
+const branca = (m) => /** @type {import('./physics.js').Bola} */ (m.mundo.bolas.find((b) => b.n === 0));
+
+/** @param {Partida} m */
+function poeBrancaNaZona(m) {
+  if (!m.bolaNaMao) return;
+  const c = branca(m);
+  if (!c.fora && colocacaoValida(m.mundo.bolas, m.bolaNaMao, c.x, c.y)) return;
+  c.fora = false; c.cacapa = -1;
+  const p = lugarNaZona(m.mundo.bolas, m.bolaNaMao);
+  c.x = p.x; c.y = p.y;
+}
+
+/** Visada padrão (só sinuca). @param {Partida} m */
+function visadaPadrao(m) {
+  const r = regraDe(m);
+  return 'visadaPadrao' in r ? r.visadaPadrao(m) : null;
+}
+
+/** Opções de visada (só sinuca), ou null. @param {Partida} m @returns {number[]|null} */
+function opcoesVisada(m) {
+  const r = regraDe(m);
+  return 'opcoesVisada' in r ? r.opcoesVisada(m) : null;
+}
+
+/** Bolas que podem ser tocadas primeiro (para a linha-guia). @param {Partida} m */
+function alvosLegais(m) { return regraDe(m).alvosLegais(m); }
+
+/** @param {Partida} m */
+function precisaCacapa(m) { return regraDe(m).precisaCacapa(m); }
+
+/** Valor de castigo da visada atual (sinuca), ou 0. @param {Partida} m */
+function castigoAtual(m) {
+  return m.regra === 'sinuca' && m.visada != null && SINUCA.castigo(m, m.visada) ? PENA : 0;
+}
+
+/** Pode passar a vez agora (sinuca, art. 4º)? @param {Partida} m */
+function podeRecusar(m) {
+  return m.regra === 'sinuca' && m.fase === 'mira' && !!m.rs.recusa;
+}
+
+/**
+ * Confere uma tacada antes de aceitá-la. É a mesma função que o servidor roda.
+ * @param {Partida} m @param {Tacada} t @returns {string|null} motivo da recusa
+ */
+function validaTacada(m, t) {
+  if (m.fase !== 'mira') return 'não é hora de tacar';
+  const num = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v);
+  if (!num(t.ang) || !num(t.forca)) return 'tacada malformada';
+  if (t.forca < 0 || t.forca > 1) return 'força fora do limite';
+  const ex = t.efeitoX ?? 0, ey = t.efeitoY ?? 0;
+  if (!num(ex) || !num(ey) || Math.hypot(ex, ey) > 1.0001) return 'efeito fora do limite';
+  if (t.branca) {
+    if (!m.bolaNaMao) return 'sem bola na mão';
+    if (!num(t.branca.x) || !num(t.branca.y) || !colocacaoValida(m.mundo.bolas, m.bolaNaMao, t.branca.x, t.branca.y)) return `branca tem que ficar ${ZONAS[m.bolaNaMao].nome}, sem encostar em outra bola`;
+  }
+  const ops = opcoesVisada(m);
+  if (ops) {
+    const v = t.visada ?? visadaPadrao(m);
+    if (v == null || !ops.includes(v)) return 'bola visada inválida';
+  }
+  if (precisaCacapa(m)) {
+    if (!Number.isInteger(t.cacapa) || /** @type {number} */ (t.cacapa) < 0 || /** @type {number} */ (t.cacapa) > 5) return 'cante a caçapa da bola 8';
+  }
+  return null;
+}
+
+/** Aceita a tacada e põe a branca em movimento. @param {Partida} m @param {Tacada} t */
+function iniciaTacada(m, t) {
+  const erro = validaTacada(m, t);
+  if (erro) throw new Error(erro);
+  /** @type {Tacada} */
+  const limpa = { ang: t.ang, forca: t.forca, efeitoX: t.efeitoX ?? 0, efeitoY: t.efeitoY ?? 0 };
+  if (t.branca) { limpa.branca = { x: t.branca.x, y: t.branca.y }; const c = branca(m); c.x = t.branca.x; c.y = t.branca.y; }
+  if (opcoesVisada(m)) { limpa.visada = t.visada ?? /** @type {number} */ (visadaPadrao(m)); m.visada = limpa.visada; }
+  if (precisaCacapa(m)) limpa.cacapa = t.cacapa;
+  m.antes = regraDe(m).antes(m);
+  m.hist.push({ tipo: 'tacada', t: limpa });
+  m.tacadaAtual = limpa;
+  m.bolaNaMao = null;
+  m.fase = 'rolando';
+  tacar(m.mundo, limpa, TACOS[m.taco]);
+}
+
+/** Avança `n` passos fixos. Devolve true enquanto algo se mexe. @param {Partida} m @param {number} n */
+function avanca(m, n) {
+  for (let i = 0; i < n; i++) {
+    if (!continua(m.mundo)) return false;
+    passo(m.mundo);
+  }
+  return continua(m.mundo);
+}
+
+/** Tudo parou: aplica a regra. @param {Partida} m @returns {Resultado} */
+function concluiTacada(m) {
+  if (m.fase !== 'rolando') throw new Error('nenhuma tacada em andamento');
+  const res = regraDe(m).avalia(m, m.mundo.ev, /** @type {Tacada} */ (m.tacadaAtual));
+  aplica(m, res);
+  return res;
+}
+
+/** @param {Partida} m */
+function passaVez(m) {
+  m.ptr[m.time]++;
+  m.time = /** @type {0|1} */ (1 - m.time);
+}
+
+/** @param {Partida} m @param {Resultado} res */
+function aplica(m, res) {
+  const r = regraDe(m);
+  m.nTacadas++;
+  m.tacadaAtual = null;
+  const repor = 'repor' in r ? r.repor : recolocaNoPe;
+  for (const n of res.reposicionar) repor(m.mundo.bolas, n);
+  if (res.repetir && 'remonta' in r) {
+    m.mundo.bolas = r.remonta();
+  }
+  m.ultimo = res;
+  if (res.vencedor !== null) {
+    m.fase = 'fim';
+    m.vencedor = res.vencedor;
+    m.motivo = res.msgs[0] ?? '';
+    return;
+  }
+  if (res.proximoTime != null) m.time = /** @type {0|1} */ (res.proximoTime);
+  else if (!res.continua) passaVez(m);
+  const c = branca(m);
+  m.bolaNaMao = res.bolaNaMao ?? (c.fora ? 'qualquer' : null);
+  poeBrancaNaZona(m);
+  m.fase = 'mira';
+  m.visada = visadaPadrao(m);
+}
+
+/** Passa a vez ao adversário (sinuca, art. 4º). @param {Partida} m */
+function recusar(m) {
+  if (!podeRecusar(m)) throw new Error('não pode passar a vez agora');
+  m.hist.push({ tipo: 'recusa' });
+  m.rs.recusa = false;
+  passaVez(m);
+  m.visada = visadaPadrao(m);
+}
+
+/** O relógio de tacada acabou: falta. @param {Partida} m @returns {Resultado} */
+function estourouTempo(m) {
+  if (m.fase !== 'mira') throw new Error('não é hora de tacar');
+  m.hist.push({ tipo: 'tempo' });
+  /** @type {Resultado} */
+  let res;
+  const zonaSaida = m.regra === 'sinuca' ? 'D' : 'cabeceira';
+  if (m.rs.saida) {
+    // na saída, só passa a saída ao adversário
+    res = { falta: 'Tempo esgotado', continua: false, bolaNaMao: zonaSaida, reposicionar: [], vencedor: null, msgs: [] };
+  } else if (m.regra === 'sinuca') {
+    m.rs.pontos[1 - m.time] += PENA; m.rs.fase = 'normal'; m.rs.recusa = true;
+    const fim = m.rs.desempate ? 1 - m.time : decidido(m);
+    res = { falta: 'Tempo esgotado', continua: false, bolaNaMao: null, reposicionar: [], vencedor: typeof fim === 'number' ? /** @type {0|1} */ (fim) : null, msgs: [`+${PENA} para o adversário`] };
+  } else if (m.regra === '9ball') {
+    m.rs.faltas[m.time]++;
+    const perdeu = m.rs.faltas[m.time] >= 3;
+    res = { falta: 'Tempo esgotado', continua: false, bolaNaMao: 'qualquer', reposicionar: [], vencedor: perdeu ? /** @type {0|1} */ (1 - m.time) : null, msgs: perdeu ? ['fez três faltas seguidas'] : [] };
+  } else {
+    res = { falta: 'Tempo esgotado', continua: false, bolaNaMao: 'qualquer', reposicionar: [], vencedor: null, msgs: [] };
+  }
+  aplica(m, res);
+  return res;
+}
+
+/** Um time desiste. @param {Partida} m @param {0|1} time */
+function abandona(m, time) {
+  m.hist.push({ tipo: 'abandono', time });
+  m.fase = 'fim';
+  m.vencedor = /** @type {0|1} */ (1 - time);
+  m.motivo = 'abandonou a mesa';
+}
+
+/** Cópia independente, sem histórico (para o bot simular). @param {Partida} m @returns {Partida} */
+function clona(m) {
+  return {
+    ...m,
+    rng: { s: m.rng.s },
+    mundo: { bolas: m.mundo.bolas.map((b) => ({ ...b })), ev: { ...m.mundo.ev, caidas: [...m.mundo.ev.caidas], tocadas: [...m.mundo.ev.tocadas] }, passos: m.mundo.passos, aoSom: null },
+    rs: JSON.parse(JSON.stringify(m.rs)),
+    ptr: [m.ptr[0], m.ptr[1]],
+    hist: [],
+    antes: m.antes && JSON.parse(JSON.stringify(m.antes)),
+  };
+}
+
+/** Simula uma tacada numa cópia, até parar. @param {Partida} m @param {Tacada} t */
+function simulaTacada(m, t) {
+  const c = clona(m);
+  iniciaTacada(c, t);
+  simula(c.mundo);
+  const res = concluiTacada(c);
+  return { m: c, res };
+}
+
+/**
+ * Refaz a partida inteira a partir da configuração e do histórico.
+ * @param {{ regra:'8ball'|'9ball'|'sinuca', assentos:Assento[], seed:number, taco?:keyof typeof TACOS }} config
+ * @param {Entrada[]} hist
+ */
+function refazPartida(config, hist) {
+  const m = criaPartida(config);
+  for (const e of hist) {
+    if (m.fase === 'fim') throw new Error('histórico continua depois do fim');
+    if (e.tipo === 'tacada') { iniciaTacada(m, e.t); simula(m.mundo); concluiTacada(m); }
+    else if (e.tipo === 'recusa') recusar(m);
+    else if (e.tipo === 'tempo') estourouTempo(m);
+    else if (e.tipo === 'abandono') abandona(m, e.time);
+    else throw new Error('entrada desconhecida');
+  }
+  return m;
+}
+
+return { REGRAS, regraDe, criaPartida, assentoDaVez, opcoesVisada, alvosLegais, precisaCacapa, castigoAtual, podeRecusar, validaTacada, iniciaTacada, avanca, concluiTacada, recusar, estourouTempo, abandona, clona, simulaTacada, refazPartida };
+};
+
+__reg["engine/physics.js"] = () => {
+/**
+ * Física da mesa. Função pura do estado: sem DOM, sem relógio, sem Math.random.
+ *
+ * Cada bola guarda:
+ *   x, y        posição
+ *   vx, vy      velocidade do centro
+ *   rx, ry      "velocidade de rolamento": velocidade da superfície devida ao
+ *               giro em torno dos eixos horizontais. Rolando sem escorregar,
+ *               (rx,ry) = (vx,vy). Efeito alto deixa maior; efeito baixo,
+ *               negativo (a bola volta depois do choque).
+ *   sz          efeito lateral (giro em torno do eixo vertical), em u/s na
+ *               superfície. Positivo = efeito à direita de quem taca.
+ *
+ * Enquanto a bola escorrega, o atrito do pano tira velocidade do centro e põe
+ * no giro (esfera maciça: o giro ganha 5/2 do que o centro perde) até as duas
+ * coincidirem. É isso que produz siga, puxe e "bola parada" sem nenhum caso
+ * especial: no choque frontal a branca entrega a velocidade, mas o giro fica.
+ */
+
+const { W, H, R, CACAPAS, TABELAS, FISICA } = __mod("engine/config.js");
+
+const F = FISICA;
+
+/**
+ * @typedef {{ n:number, x:number, y:number, vx:number, vy:number, rx:number, ry:number, sz:number, fora:boolean, cacapa:number }} Bola
+ * @typedef {{ primeira:number|null, tabelasDepois:number, tabelasBranca:number, caidas:{n:number,cacapa:number}[], tocadas:number[] }} Eventos
+ * @typedef {{ bolas:Bola[], ev:Eventos, passos:number, aoSom?:((tipo:string, forca:number)=>void)|null }} Mundo
+ */
+
+/** @param {number} n @param {number} x @param {number} y @returns {Bola} */
+function novaBola(n, x, y) {
+  return { n, x, y, vx: 0, vy: 0, rx: 0, ry: 0, sz: 0, fora: false, cacapa: -1 };
+}
+
+/** @returns {Eventos} */
+function eventosVazios() {
+  return { primeira: null, tabelasDepois: 0, tabelasBranca: 0, caidas: [], tocadas: [] };
+}
+
+/** @param {Bola[]} bolas @returns {Mundo} */
+function criaMundo(bolas) {
+  return { bolas, ev: eventosVazios(), passos: 0, aoSom: null };
+}
+
+const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
+
+/**
+ * Dá a tacada na branca (bola n = 0).
+ * @param {Mundo} m
+ * @param {{ang:number, forca:number, efeitoX?:number, efeitoY?:number}} t  forca 0..1; efeito -1..1 (X: direita +, Y: alto +)
+ * @param {{forca:number, efeito:number}} taco
+ */
+function tacar(m, t, taco) {
+  const b = m.bolas.find((o) => o.n === 0);
+  if (!b || b.fora) throw new Error('branca fora da mesa');
+  m.ev = eventosVazios();
+  m.passos = 0;
+  const v = Math.max(30, clamp(t.forca, 0, 1) * F.MAXV * taco.forca);
+  const dx = Math.cos(t.ang), dy = Math.sin(t.ang);
+  // ponto de contato limitado a um círculo de raio 1 (meia bola de deslocamento)
+  let ex = clamp(t.efeitoX ?? 0, -1, 1), ey = clamp(t.efeitoY ?? 0, -1, 1);
+  const len = Math.hypot(ex, ey);
+  if (len > 1) { ex /= len; ey /= len; }
+  ex *= taco.efeito; ey *= taco.efeito;
+  b.vx = dx * v; b.vy = dy * v;
+  // taco acertando a h·R acima do centro: giro de superfície = (5/2)·v·h; h máx = 0,5
+  b.rx = dx * v * F.GIRO_LATERAL * ey;
+  b.ry = dy * v * F.GIRO_LATERAL * ey;
+  b.sz = v * F.GIRO_LATERAL * ex;
+  m.aoSom?.('taco', clamp(t.forca, 0, 1));
+}
+
+/** Algo ainda se mexe? @param {Mundo} m */
+function emMovimento(m) {
+  for (const b of m.bolas) {
+    if (b.fora) continue;
+    if (b.vx !== 0 || b.vy !== 0 || b.rx !== 0 || b.ry !== 0) return true;
+  }
+  return false;
+}
+
+/** Um passo fixo de física. @param {Mundo} m */
+function passo(m) {
+  const dt = F.DT, B = m.bolas, ev = m.ev;
+  m.passos++;
+
+  // 1. atrito do pano e deslocamento
+  for (const b of B) {
+    if (b.fora) continue;
+    if (b.vx === 0 && b.vy === 0 && b.rx === 0 && b.ry === 0) { b.sz = 0; continue; }
+    const ux = b.vx - b.rx, uy = b.vy - b.ry, u = Math.hypot(ux, uy);
+    if (u > 1) {
+      // escorregando: o centro perde, o giro ganha 5/2, até coincidirem
+      const a = F.DESLIZE * dt, nx = ux / u, ny = uy / u;
+      const vx = b.vx - nx * a, vy = b.vy - ny * a, rx = b.rx + nx * a * 2.5, ry = b.ry + ny * a * 2.5;
+      if ((vx - rx) * ux + (vy - ry) * uy <= 0) {
+        // passou do ponto: rola sem escorregar (2,5·v + r se conserva)
+        b.vx = b.rx = (2.5 * b.vx + b.rx) / 3.5;
+        b.vy = b.ry = (2.5 * b.vy + b.ry) / 3.5;
+      } else { b.vx = vx; b.vy = vy; b.rx = rx; b.ry = ry; }
+      // arrasto do ar/pano também no deslize
+      const k = 1 - F.ARRASTO * dt * 0.5;
+      b.vx *= k; b.vy *= k;
+    } else {
+      const s = Math.hypot(b.vx, b.vy);
+      const ns = Math.max(0, s - (F.ROLAMENTO + F.ARRASTO * s) * dt);
+      if (s > 0) { b.vx *= ns / s; b.vy *= ns / s; }
+      b.rx = b.vx; b.ry = b.vy;
+    }
+    if (Math.hypot(b.vx, b.vy) < F.PARADA && Math.hypot(b.vx - b.rx, b.vy - b.ry) < F.PARADA) {
+      b.vx = b.vy = b.rx = b.ry = b.sz = 0;
+      continue;
+    }
+    b.sz *= 1 - F.DECAI_LATERAL * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+  }
+
+  // 2. choques entre bolas (sem atrito bola×bola: o giro de cada uma se mantém)
+  for (let i = 0; i < B.length; i++) {
+    const a = B[i];
+    if (a.fora) continue;
+    for (let j = i + 1; j < B.length; j++) {
+      const b = B[j];
+      if (b.fora) continue;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= 4 * R * R || d2 === 0) continue;
+      const d = Math.sqrt(d2);
+      dx /= d; dy /= d;
+      const ov = (2 * R - d) / 2;
+      a.x -= dx * ov; a.y -= dy * ov; b.x += dx * ov; b.y += dy * ov;
+      const rv = (b.vx - a.vx) * dx + (b.vy - a.vy) * dy;
+      if (rv >= 0) continue;
+      const j2 = -(1 + F.E_BOLA) * rv / 2;
+      a.vx -= j2 * dx; a.vy -= j2 * dy; b.vx += j2 * dx; b.vy += j2 * dy;
+      if (ev.primeira === null) {
+        if (a.n === 0) ev.primeira = b.n; else if (b.n === 0) ev.primeira = a.n;
+      }
+      if (!ev.tocadas.includes(a.n)) ev.tocadas.push(a.n);
+      if (!ev.tocadas.includes(b.n)) ev.tocadas.push(b.n);
+      m.aoSom?.('bola', -rv / 3000);
+    }
+  }
+
+  // 3. tabelas e caçapas
+  for (const b of B) {
+    if (b.fora) continue;
+    for (const s of TABELAS) {
+      const ex = s[2] - s[0], ey = s[3] - s[1];
+      const t = clamp(((b.x - s[0]) * ex + (b.y - s[1]) * ey) / (ex * ex + ey * ey), 0, 1);
+      const px = s[0] + ex * t, py = s[1] + ey * t;
+      let nx = b.x - px, ny = b.y - py;
+      const d2 = nx * nx + ny * ny;
+      if (d2 >= R * R || d2 === 0) continue;
+      const d = Math.sqrt(d2);
+      nx /= d; ny /= d;
+      b.x = px + nx * R; b.y = py + ny * R;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn >= 0) continue;
+      // normal: quica com perda
+      b.vx -= (1 + F.E_TABELA) * vn * nx; b.vy -= (1 + F.E_TABELA) * vn * ny;
+      // tangencial: a tabela "agarra" o ponto de contato, que gira com o efeito lateral
+      const tx = -ny, ty = nx;
+      const ut = b.vx * tx + b.vy * ty + b.sz;
+      b.vx -= tx * ut * F.ATRITO_TABELA; b.vy -= ty * ut * F.ATRITO_TABELA;
+      b.sz *= 0.55;
+      // o giro de rolamento na direção da tabela se inverte em parte
+      const rn = b.rx * nx + b.ry * ny;
+      b.rx -= 1.5 * rn * nx; b.ry -= 1.5 * rn * ny;
+      if (ev.primeira !== null) ev.tabelasDepois++;
+      if (b.n === 0) ev.tabelasBranca++;
+      m.aoSom?.('tabela', -vn / 4000);
+    }
+    let k = -1;
+    for (let i = 0; i < CACAPAS.length; i++) {
+      const p = CACAPAS[i];
+      if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) { k = i; break; }
+    }
+    if (k < 0 && (b.x < -R || b.x > W + R || b.y < -R || b.y > H + R)) {
+      let melhor = Infinity;
+      CACAPAS.forEach((p, i) => { const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < melhor) { melhor = d; k = i; } });
+    }
+    if (k >= 0) {
+      b.fora = true; b.cacapa = k;
+      b.vx = b.vy = b.rx = b.ry = b.sz = 0;
+      ev.caidas.push({ n: b.n, cacapa: k });
+      m.aoSom?.('cacapa', 0.4);
+    }
+  }
+}
+
+const LIMITE_PASSOS = Math.ceil(F.TEMPO_MAX / F.DT);
+
+/** Algo se mexe e ainda há tempo de tacada? Quando o tempo acaba, para tudo onde está. @param {Mundo} m */
+function continua(m) {
+  if (!emMovimento(m)) return false;
+  if (m.passos < LIMITE_PASSOS) return true;
+  for (const b of m.bolas) { b.vx = b.vy = b.rx = b.ry = b.sz = 0; }
+  return false;
+}
+
+/** Roda até tudo parar. @param {Mundo} m */
+function simula(m) {
+  while (continua(m)) passo(m);
+}
+
+/**
+ * Raio a partir de (x,y): primeira bola (contato centro a centro a 2R) ou tabela.
+ * @param {Bola[]} bolas @param {number} x @param {number} y @param {number} ang @param {number} ignora número da bola a ignorar
+ * @returns {{ t:number, bola:Bola|null }}
+ */
+function lancaRaio(bolas, x, y, ang, ignora) {
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  let tm = Infinity; /** @type {Bola|null} */ let alvo = null;
+  for (const b of bolas) {
+    if (b.fora || b.n === ignora) continue;
+    const fx = x - b.x, fy = y - b.y, bq = fx * dx + fy * dy, c = fx * fx + fy * fy - 4 * R * R, disc = bq * bq - c;
+    if (disc < 0) continue;
+    const t = -bq - Math.sqrt(disc);
+    if (t > 0.01 && t < tm) { tm = t; alvo = b; }
+  }
+  let tw = Infinity;
+  if (dx > 1e-9) tw = Math.min(tw, (W - R - x) / dx);
+  if (dx < -1e-9) tw = Math.min(tw, (R - x) / dx);
+  if (dy > 1e-9) tw = Math.min(tw, (H - R - y) / dy);
+  if (dy < -1e-9) tw = Math.min(tw, (R - y) / dy);
+  return tw < tm ? { t: Math.max(0, tw), bola: null } : { t: tm, bola: alvo };
+}
+
+/** O segmento a→b passa livre (corredor de 2R) das bolas, fora as ignoradas? */
+function caminhoLivre(/** @type {Bola[]} */ bolas, /** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ bx, /** @type {number} */ by, /** @type {number[]} */ ignora) {
+  const ex = bx - ax, ey = by - ay, L = ex * ex + ey * ey || 1;
+  for (const b of bolas) {
+    if (b.fora || ignora.includes(b.n)) continue;
+    const t = clamp(((b.x - ax) * ex + (b.y - ay) * ey) / L, 0, 1);
+    if (Math.hypot(b.x - ax - ex * t, b.y - ay - ey * t) < 2 * R - 0.5) return false;
+  }
+  return true;
+}
+
+/** Posição livre (não encosta em nenhuma bola)? */
+function posicaoLivre(/** @type {Bola[]} */ bolas, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ ignora) {
+  if (x < R || x > W - R || y < R || y > H - R) return false;
+  return !bolas.some((b) => !b.fora && b.n !== ignora && Math.hypot(b.x - x, b.y - y) < 2 * R);
+}
+
+return { novaBola, eventosVazios, criaMundo, tacar, emMovimento, passo, LIMITE_PASSOS, continua, simula, lancaRaio, caminhoLivre, posicaoLivre };
+};
+
+__reg["engine/rng.js"] = () => {
+/**
+ * Gerador pseudoaleatório semeado (mulberry32). O estado é um objeto simples
+ * `{ s }`, então dá para clonar uma partida com JSON e reproduzir tudo.
+ * Usado para montar o triângulo, sortear quem sai e os multiplicadores do
+ * Luck Shot. Em produção a semente vem do servidor (ver docs/ANTICHEAT.md).
+ */
+
+/** @param {number} seed */
+function criaRng(seed) {
+  return { s: seed >>> 0 };
+}
+
+/** Número em [0, 1). Avança o estado. @param {{s:number}} r */
+function aleatorio(r) {
+  r.s = (r.s + 0x6d2b79f5) >>> 0;
+  let t = r.s;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** Inteiro em [0, n). @param {{s:number}} r @param {number} n */
+function inteiro(r, n) {
+  return Math.floor(aleatorio(r) * n);
+}
+
+/** Embaralha no lugar (Fisher–Yates). @template T @param {{s:number}} r @param {T[]} a */
+function embaralha(r, a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = inteiro(r, i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Normal padrão (Box–Muller). @param {{s:number}} r */
+function gauss(r) {
+  let u = 0;
+  while (u === 0) u = aleatorio(r);
+  const v = aleatorio(r);
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+/** Semente nova a partir do relógio e do Math.random — só para o servidor simulado. */
+function sementeNova() {
+  return (Math.floor(Math.random() * 2 ** 32) ^ Date.now()) >>> 0;
+}
+
+return { criaRng, aleatorio, inteiro, embaralha, gauss, sementeNova };
+};
+
+__reg["engine/rules/comum.js"] = () => {
+/**
+ * Peças comuns às regras: zonas de bola na mão, montagem de triângulo e
+ * losango, reposição de bola na marca.
+ */
+
+const { W, H, R } = __mod("engine/config.js");
+const { novaBola, posicaoLivre } = __mod("engine/physics.js");
+const { embaralha } = __mod("engine/rng.js");
+
+const PE = { x: W * 0.75, y: H / 2 };          // marca do pé (8 e 9 bolas)
+const LINHA_CABECEIRA = W * 0.25;
+
+// Sinuca brasileira: linha de saída a ~20,6% do comprimento, "D" de raio ~8,2%
+const BAULK = 206;
+const RAIO_D = 82;
+
+/** Zonas onde a branca pode ser colocada com bola na mão. */
+const ZONAS = {
+  qualquer: { nome: 'qualquer lugar', dentro: (/** @type {number} */ _x, /** @type {number} */ _y) => true, padrao: { x: W * 0.25, y: H / 2 } },
+  cabeceira: { nome: 'atrás da linha', dentro: (/** @type {number} */ x, /** @type {number} */ _y) => x <= LINHA_CABECEIRA, padrao: { x: W * 0.22, y: H / 2 } },
+  D: { nome: 'dentro do D', dentro: (/** @type {number} */ x, /** @type {number} */ y) => x <= BAULK && Math.hypot(x - BAULK, y - H / 2) <= RAIO_D, padrao: { x: BAULK - 40, y: H / 2 + 40 } },
+};
+
+/** A branca pode ficar em (x,y) dentro da zona? */
+function colocacaoValida(/** @type {import('../physics.js').Bola[]} */ bolas, /** @type {keyof typeof ZONAS} */ zona, /** @type {number} */ x, /** @type {number} */ y) {
+  return ZONAS[zona].dentro(x, y) && posicaoLivre(bolas, x, y, 0);
+}
+
+/** Procura uma posição válida perto do ponto padrão da zona. */
+function lugarNaZona(/** @type {import('../physics.js').Bola[]} */ bolas, /** @type {keyof typeof ZONAS} */ zona) {
+  const p = ZONAS[zona].padrao;
+  for (let r = 0; r < 300; r += 6) {
+    for (let a = 0; a < 16; a++) {
+      const x = p.x + Math.cos(a / 16 * Math.PI * 2) * r, y = p.y + Math.sin(a / 16 * Math.PI * 2) * r;
+      if (colocacaoValida(bolas, zona, x, y)) return { x, y };
+    }
+  }
+  return { x: p.x, y: p.y };
+}
+
+/** Triângulo de 15 (8-ball): 1 no ápice, 8 no centro, um canto de cada grupo. */
+function trianguloOito(/** @type {{s:number}} */ rng) {
+  const lisas = embaralha(rng, [2, 3, 4, 5, 6, 7]);
+  const listradas = embaralha(rng, [9, 10, 11, 12, 13, 14, 15]);
+  /** @type {number[]} */ const vaga = Array(15);
+  vaga[0] = 1; vaga[4] = 8;
+  const c1 = /** @type {number} */ (lisas.pop()), c2 = /** @type {number} */ (listradas.pop());
+  if (rng.s & 1) { vaga[10] = c1; vaga[14] = c2; } else { vaga[10] = c2; vaga[14] = c1; }
+  const resto = embaralha(rng, [...lisas, ...listradas]);
+  for (let i = 0; i < 15; i++) if (vaga[i] == null) vaga[i] = /** @type {number} */ (resto.pop());
+  const bolas = [novaBola(0, W * 0.22, H / 2)];
+  const g = 2 * R + 0.3;
+  let i = 0;
+  for (let fila = 0; fila < 5; fila++) {
+    for (let k = 0; k <= fila; k++) bolas.push(novaBola(vaga[i++], PE.x + fila * g * 0.866, PE.y + (k - fila / 2) * g));
+  }
+  return bolas;
+}
+
+/** Losango de 9 (9-ball): 1 no ápice, 9 no centro. */
+function losangoNove(/** @type {{s:number}} */ rng) {
+  const filas = [1, 2, 3, 2, 1];
+  const outras = embaralha(rng, [2, 3, 4, 5, 6, 7, 8]);
+  const bolas = [novaBola(0, W * 0.22, H / 2)];
+  const g = 2 * R + 0.3;
+  let idx = 0;
+  for (let f = 0; f < 5; f++) {
+    for (let k = 0; k < filas[f]; k++) {
+      let n;
+      if (idx === 0) n = 1; else if (idx === 4) n = 9; else n = /** @type {number} */ (outras.pop());
+      bolas.push(novaBola(n, PE.x + f * g * 0.866, PE.y + (k - (filas[f] - 1) / 2) * g));
+      idx++;
+    }
+  }
+  return bolas;
+}
+
+/** Recoloca a bola n na marca do pé (ou logo atrás dela, se ocupada). */
+function recolocaNoPe(/** @type {import('../physics.js').Bola[]} */ bolas, /** @type {number} */ n) {
+  const b = bolas.find((o) => o.n === n);
+  if (!b) return;
+  b.fora = false; b.cacapa = -1;
+  b.vx = b.vy = b.rx = b.ry = b.sz = 0;
+  b.x = PE.x; b.y = PE.y;
+  while (!posicaoLivre(bolas, b.x, b.y, n) && b.x < W - R) b.x += 1;
+}
+
+/** Bolas na mesa (exceto a branca). */
+const naMesa = (/** @type {import('../physics.js').Bola[]} */ bolas) => bolas.filter((b) => !b.fora && b.n !== 0).map((b) => b.n);
+
+return { PE, LINHA_CABECEIRA, BAULK, RAIO_D, ZONAS, colocacaoValida, lugarNaZona, trianguloOito, losangoNove, recolocaNoPe, naMesa };
+};
+
+__reg["engine/rules/oito.js"] = () => {
+/**
+ * 8-ball ("sinuca padrão", bola 8). Base nas regras mundiais (WPA), com
+ * simplificações de jogo online: cantada só na bola 8 (caçapa), sem cantada
+ * nas outras; sem regra das 4 tabelas na saída.
+ *
+ * Estado da regra (m.rs): { grupos: [g0, g1], saida: boolean }
+ *   grupo: 'lisas' (1–7) | 'listradas' (9–15) | null (mesa aberta)
+ */
+
+const { trianguloOito, recolocaNoPe, naMesa } = __mod("engine/rules/comum.js");
+
+const doGrupo = (/** @type {number} */ n, /** @type {string|null} */ g) => (g === 'lisas' ? n >= 1 && n <= 7 : g === 'listradas' ? n >= 9 && n <= 15 : false);
+
+/** @typedef {import('../match.js').Partida} Partida */
+
+/** Bolas do grupo do time ainda na mesa. */
+function restantes(/** @type {Partida} */ m, /** @type {number} */ time) {
+  const g = m.rs.grupos[time];
+  return g ? naMesa(m.mundo.bolas).filter((n) => doGrupo(n, g)) : [];
+}
+
+const OITO = {
+  id: '8ball',
+  nome: '8-ball',
+  resumo: 'Lisas contra listradas. Encaçape o seu grupo e depois a 8 na caçapa cantada.',
+
+  /** @param {{s:number}} rng */
+  monta(rng) {
+    return { bolas: trianguloOito(rng), rs: { grupos: [null, null], saida: true }, zona: /** @type {const} */ ('cabeceira') };
+  },
+
+  /** Bolas que podem ser tocadas primeiro pelo time da vez. @param {Partida} m */
+  alvosLegais(m) {
+    const t = m.time;
+    if (m.rs.saida) return naMesa(m.mundo.bolas);
+    const g = m.rs.grupos[t];
+    if (!g) return naMesa(m.mundo.bolas).filter((n) => n !== 8);
+    const r = restantes(m, t);
+    return r.length ? r : [8];
+  },
+
+  /** Precisa cantar caçapa? (só quando o time está na 8) @param {Partida} m */
+  precisaCacapa(m) {
+    return !m.rs.saida && !!m.rs.grupos[m.time] && restantes(m, m.time).length === 0;
+  },
+
+  /** Retrato antes da tacada, usado na avaliação. @param {Partida} m */
+  antes(m) {
+    return { alvos: OITO.alvosLegais(m), naOito: OITO.precisaCacapa(m), saida: m.rs.saida };
+  },
+
+  /**
+   * @param {Partida} m
+   * @param {import('../physics.js').Eventos} ev
+   * @param {{cacapa?:number}} tacada
+   * @returns {import('../match.js').Resultado}
+   */
+  avalia(m, ev, tacada) {
+    const eu = m.time, ele = 1 - eu, a = m.antes;
+    const caidas = ev.caidas.map((c) => c.n);
+    const caiuBranca = caidas.includes(0);
+    const oito = ev.caidas.find((c) => c.n === 8);
+    const objetos = caidas.filter((n) => n !== 0 && n !== 8);
+    /** @type {string|null} */ let falta = null;
+    if (caiuBranca) falta = 'A branca caiu';
+    else if (ev.primeira === null) falta = 'Nenhuma bola foi tocada';
+    else if (!a.saida && !a.alvos.includes(ev.primeira)) falta = ev.primeira === 8 ? 'Tocou primeiro na bola 8' : 'Tocou primeiro na bola errada';
+    else if (!a.saida && caidas.length === 0 && ev.tabelasDepois === 0) falta = 'Nenhuma bola bateu na tabela depois do contato';
+
+    /** @type {string[]} */ const msgs = [];
+    if (oito) {
+      if (a.saida) {
+        recolocaNoPe(m.mundo.bolas, 8);
+        msgs.push('A 8 caiu na saída e voltou para a marca');
+      } else {
+        const cantadaCerta = tacada.cacapa == null || tacada.cacapa === oito.cacapa;
+        if (a.naOito && !falta && cantadaCerta) return { falta: null, continua: false, bolaNaMao: null, reposicionar: [], vencedor: eu, msgs: ['encaçapou a bola 8'] };
+        const motivo = !a.naOito ? 'encaçapou a 8 antes da hora' : falta ? `${falta.toLowerCase()} na tacada da 8` : 'a 8 caiu na caçapa errada';
+        return { falta, continua: false, bolaNaMao: null, reposicionar: [], vencedor: ele, msgs: [motivo] };
+      }
+    }
+
+    // define grupos na mesa aberta
+    if (!a.saida && !m.rs.grupos[eu] && !falta && objetos.length) {
+      const g = objetos[0] < 8 ? 'lisas' : 'listradas';
+      m.rs.grupos[eu] = g;
+      m.rs.grupos[ele] = g === 'lisas' ? 'listradas' : 'lisas';
+      msgs.push(`grupo: ${g}`);
+    }
+    let continua = false;
+    if (!falta) {
+      continua = a.saida ? objetos.length > 0 : objetos.some((n) => doGrupo(n, m.rs.grupos[eu]));
+    }
+    m.rs.saida = false;
+    return { falta, continua, bolaNaMao: falta ? 'qualquer' : null, reposicionar: [], vencedor: null, msgs };
+  },
+
+  /** Placar para a interface. @param {Partida} m */
+  placar(m) {
+    return [0, 1].map((t) => {
+      const g = m.rs.grupos[t];
+      return { texto: g ? (restantes(m, t).length ? g : 'na 8') : 'mesa aberta', bolas: g ? (restantes(m, t).length ? restantes(m, t) : [8]) : [] };
+    });
+  },
+};
+
+return { OITO };
+};
+
+__reg["engine/rules/nove.js"] = () => {
+/**
+ * 9-ball (WPA, simplificado: sem "push out").
+ * Sempre toque primeiro na menor bola da mesa. Qualquer bola encaçapada numa
+ * tacada legal mantém a vez. A 9 encaçapada legalmente — inclusive de
+ * combinação ou na saída — ganha. Três faltas seguidas do mesmo time perdem.
+ *
+ * Estado (m.rs): { saida: boolean, faltas: [n0, n1] }
+ */
+
+const { losangoNove, recolocaNoPe, naMesa } = __mod("engine/rules/comum.js");
+
+/** @typedef {import('../match.js').Partida} Partida */
+
+const menor = (/** @type {Partida} */ m) => Math.min(...naMesa(m.mundo.bolas));
+
+const NOVE = {
+  id: '9ball',
+  nome: '9-ball',
+  resumo: 'Toque sempre primeiro na menor bola. Quem encaçapar a 9 numa tacada legal vence.',
+
+  /** @param {{s:number}} rng */
+  monta(rng) {
+    return { bolas: losangoNove(rng), rs: { saida: true, faltas: [0, 0] }, zona: /** @type {const} */ ('cabeceira') };
+  },
+
+  /** @param {Partida} m */
+  alvosLegais(m) { return [menor(m)]; },
+
+  precisaCacapa() { return false; },
+
+  /** @param {Partida} m */
+  antes(m) { return { menor: menor(m), saida: m.rs.saida }; },
+
+  /**
+   * @param {Partida} m
+   * @param {import('../physics.js').Eventos} ev
+   * @returns {import('../match.js').Resultado}
+   */
+  avalia(m, ev) {
+    const eu = m.time, ele = 1 - eu, a = m.antes;
+    const caidas = ev.caidas.map((c) => c.n);
+    /** @type {string|null} */ let falta = null;
+    if (caidas.includes(0)) falta = 'A branca caiu';
+    else if (ev.primeira === null) falta = 'Nenhuma bola foi tocada';
+    else if (ev.primeira !== a.menor) falta = `Tinha que tocar primeiro na bola ${a.menor}`;
+    else if (!a.saida && caidas.length === 0 && ev.tabelasDepois === 0) falta = 'Nenhuma bola bateu na tabela depois do contato';
+    m.rs.saida = false;
+
+    /** @type {string[]} */ const msgs = [];
+    if (caidas.includes(9)) {
+      if (!falta) return { falta: null, continua: false, bolaNaMao: null, reposicionar: [], vencedor: eu, msgs: ['encaçapou a bola 9'] };
+      recolocaNoPe(m.mundo.bolas, 9);
+      msgs.push('A 9 caiu com falta e voltou para a marca');
+    }
+    if (falta) {
+      m.rs.faltas[eu]++;
+      if (m.rs.faltas[eu] >= 3) return { falta, continua: false, bolaNaMao: null, reposicionar: [], vencedor: ele, msgs: ['fez três faltas seguidas'] };
+      if (m.rs.faltas[eu] === 2) msgs.push('Atenção: mais uma falta seguida perde a partida');
+      return { falta, continua: false, bolaNaMao: 'qualquer', reposicionar: [], vencedor: null, msgs };
+    }
+    m.rs.faltas[eu] = 0;
+    return { falta: null, continua: caidas.some((n) => n !== 0), bolaNaMao: null, reposicionar: [], vencedor: null, msgs };
+  },
+
+  /** @param {Partida} m */
+  placar(m) {
+    const b = menor(m);
+    return [0, 1].map((t) => ({ texto: m.rs.faltas[t] ? `${m.rs.faltas[t]} falta(s) seguida(s)` : '', bolas: t === m.time ? [b] : [] }));
+  },
+};
+
+return { NOVE };
+};
+
+__reg["engine/rules/sinuca.js"] = () => {
+/**
+ * Sinuca brasileira — regras da Confederação Brasileira de Bilhar e Sinuca
+ * (consolidação de 10/11/2012), adaptadas para jogo eletrônico.
+ *
+ * Bolas: vermelha 1, amarela 2, verde 3, marrom 4, azul 5, rosa 6, preta 7.
+ * "Bola da vez" é a de menor valor na mesa.
+ *
+ * Fases do turno (m.rs.fase):
+ *   normal       início do turno: bola da vez (livre) ou qualquer colorida "com castigo"
+ *   livre        acabou de converter a bola da vez: pode jogar uma colorida livre (art. 1º, 8)
+ *   extra        converteu a colorida livre: pode jogar outra colorida com castigo, ou a da vez
+ *   obrigatoria  converteu colorida com castigo: tem que jogar a bola da vez (art. 1º, 7)
+ *
+ * Toda colorida convertida volta para a marca; só a da vez convertida
+ * licitamente sai da mesa (art. 1º, 9). Falta técnica: 7 pontos para o
+ * adversário e perda da vez (art. 7º). O adversário pode "passar a vez"
+ * depois de falta ou de colorida jogada sem converter (art. 4º).
+ * Encerramento (art. 9º): 7 convertida definitivamente, ou diferença maior
+ * que 46 (da vez 5), 27 (da vez 6) ou 7 (da vez 7). Empate: partida
+ * complementar só com a bola 7.
+ *
+ * Fora do jogo eletrônico (não se aplicam): bi-toque, carretão, bola fora da
+ * mesa, faltas disciplinares. A "cantada" vira a escolha da bola visada.
+ */
+
+const { W, H } = __mod("engine/config.js");
+const { novaBola, posicaoLivre } = __mod("engine/physics.js");
+const { BAULK, RAIO_D, naMesa } = __mod("engine/rules/comum.js");
+const { inteiro } = __mod("engine/rng.js");
+
+/** Marcas (art. 1º, 11 e regulamento): saída à esquerda, "direita" é y maior. */
+const MARCAS = {
+  1: { x: W * 0.75, y: (H / 2 + H) / 2 },   // vermelha: linha da rosa, entre ela e a tabela lateral direita
+  2: { x: BAULK, y: H / 2 + RAIO_D },        // amarela: ponta direita do D
+  3: { x: BAULK, y: H / 2 - RAIO_D },        // verde: ponta esquerda do D
+  4: { x: BAULK, y: H / 2 },                 // marrom: centro da linha de saída
+  5: { x: W / 2, y: H / 2 },                 // azul: centro da mesa
+  6: { x: W * 0.75, y: H / 2 },              // rosa
+  7: { x: W - 91, y: H / 2 },                // preta
+};
+const PONTO_NEUTRO = { x: BAULK - RAIO_D, y: H / 2 };
+const PENA = 7;
+
+/** @typedef {import('../match.js').Partida} Partida */
+
+const vezDe = (/** @type {Partida} */ m) => Math.min(...naMesa(m.mundo.bolas));
+
+/** Põe a bola n de volta: na própria marca, ou na desocupada de maior valor, ou no ponto neutro. */
+function reporNaMarca(/** @type {import('../physics.js').Bola[]} */ bolas, /** @type {number} */ n) {
+  const b = bolas.find((o) => o.n === n);
+  if (!b) return;
+  b.fora = false; b.cacapa = -1; b.vx = b.vy = b.rx = b.ry = b.sz = 0;
+  const tenta = [n, 7, 6, 5, 4, 3, 2, 1].filter((k, i, a) => a.indexOf(k) === i);
+  for (const k of tenta) {
+    const p = MARCAS[/** @type {1} */ (k)];
+    if (posicaoLivre(bolas, p.x, p.y, n)) { b.x = p.x; b.y = p.y; return; }
+  }
+  b.x = PONTO_NEUTRO.x; b.y = PONTO_NEUTRO.y;
+  while (!posicaoLivre(bolas, b.x, b.y, n) && b.x > 13) b.x -= 1;
+}
+
+function montaBolas() {
+  const bolas = [novaBola(0, BAULK - 40, H / 2 + 40)];
+  for (let n = 1; n <= 7; n++) { const p = MARCAS[/** @type {1} */ (n)]; bolas.push(novaBola(n, p.x, p.y)); }
+  return bolas;
+}
+
+/** Fim por diferença de pontos (art. 9º, 1, c). */
+function decidido(/** @type {Partida} */ m) {
+  const [a, b] = m.rs.pontos, dif = Math.abs(a - b);
+  const resta = naMesa(m.mundo.bolas);
+  if (!resta.length) return a === b ? 'empate' : a > b ? 0 : 1;
+  const vez = Math.min(...resta);
+  if ((vez === 5 && dif > 46) || (vez === 6 && dif > 27) || (vez === 7 && dif > 7)) return a > b ? 0 : 1;
+  return null;
+}
+
+const SINUCA = {
+  id: 'sinuca',
+  nome: 'Sinuca brasileira',
+  resumo: 'Sete bolas de 1 a 7 pontos. Jogue a bola da vez, ou arrisque uma colorida valendo castigo de 7 pontos.',
+
+  monta() {
+    return {
+      bolas: montaBolas(),
+      rs: { pontos: [0, 0], fase: 'normal', saida: true, recusa: false, desempate: false },
+      zona: /** @type {const} */ ('D'),
+    };
+  },
+
+  /** Bolas que o time da vez pode escolher como visada. @param {Partida} m */
+  opcoesVisada(m) {
+    const vez = vezDe(m);
+    if (m.rs.saida || m.rs.fase === 'obrigatoria' || m.rs.desempate) return [vez];
+    return naMesa(m.mundo.bolas);
+  },
+
+  /** @param {Partida} m */
+  visadaPadrao(m) { return vezDe(m); },
+
+  /** Essa visada vale castigo se não for convertida? @param {Partida} m @param {number} n */
+  castigo(m, n) {
+    return n !== vezDe(m) && (m.rs.fase === 'normal' || m.rs.fase === 'extra');
+  },
+
+  /** Para a linha-guia: a visada é o único primeiro toque legal. @param {Partida} m */
+  alvosLegais(m) { return [m.visada ?? vezDe(m)]; },
+
+  precisaCacapa() { return false; },
+
+  /** @param {Partida} m */
+  antes(m) {
+    const vez = vezDe(m), visada = m.visada ?? vez;
+    return { vez, visada, fase: m.rs.fase, castigo: SINUCA.castigo(m, visada), saida: m.rs.saida };
+  },
+
+  /**
+   * @param {Partida} m
+   * @param {import('../physics.js').Eventos} ev
+   * @returns {import('../match.js').Resultado}
+   */
+  avalia(m, ev) {
+    const eu = m.time, ele = 1 - eu, a = m.antes, rs = m.rs;
+    const caidas = ev.caidas.map((c) => c.n);
+    const objetos = caidas.filter((n) => n !== 0);
+    /** @type {string|null} */ let falta = null;
+    if (caidas.includes(0)) falta = 'A branca caiu';
+    else if (ev.primeira === null) falta = 'Não tocou em nenhuma bola';
+    else if (ev.primeira !== a.visada) falta = `Tocou primeiro na ${ev.primeira} e não na ${a.visada}`;
+    else if (objetos.length >= 2) falta = 'Encaçapou duas ou mais bolas';
+    else if (objetos.length === 1 && objetos[0] !== a.visada) falta = `Encaçapou a ${objetos[0]}, que não era a visada`;
+    else if (a.castigo && !objetos.includes(a.visada)) falta = `Não converteu a ${a.visada} (castigo)`;
+
+    rs.recusa = false;
+    // saída: repete sem penalidade se a 1 cair ou houver falta (art. 2º, 3)
+    if (a.saida) {
+      if (falta || objetos.length) return { falta: null, continua: true, bolaNaMao: 'D', reposicionar: [], vencedor: null, repetir: true, msgs: ['Saída repetida: a 1 caiu ou houve falta'] };
+      rs.saida = false; rs.fase = 'normal';
+      return { falta: null, continua: false, bolaNaMao: null, reposicionar: [], vencedor: null, msgs: [] };
+    }
+
+    if (falta) {
+      rs.pontos[ele] += PENA;
+      rs.fase = 'normal';
+      rs.recusa = true;
+      const fim = rs.desempate ? ele : decidido(m);
+      const msgs = [`+${PENA} para o adversário`];
+      if (typeof fim === 'number') msgs.unshift(`venceu nos pontos (${rs.pontos[0]} × ${rs.pontos[1]})`);
+      return { falta, continua: false, bolaNaMao: caidas.includes(0) ? 'D' : null, reposicionar: objetos.sort((x, y) => y - x), vencedor: typeof fim === 'number' ? fim : null, msgs };
+    }
+
+    if (objetos.includes(a.visada)) {
+      rs.pontos[eu] += a.visada;
+      /** @type {number[]} */ let repor = [];
+      if (a.visada === a.vez && a.fase !== 'livre') {
+        rs.fase = 'livre';            // a da vez sai da mesa de vez
+      } else {
+        repor = [a.visada];           // colorida volta para a marca
+        rs.fase = a.fase === 'livre' ? 'extra' : 'obrigatoria';
+      }
+      for (const n of repor) reporNaMarca(m.mundo.bolas, n);
+      const fim = decidido(m);
+      if (fim === 'empate') {
+        // partida complementar: só a 7, branca na mão no D, saída sorteada
+        rs.desempate = true; rs.fase = 'normal';
+        reporNaMarca(m.mundo.bolas, 7);
+        return { falta: null, continua: false, bolaNaMao: 'D', reposicionar: [], vencedor: null, proximoTime: inteiro(m.rng, 2), msgs: ['Empate! Partida complementar só com a bola 7'] };
+      }
+      const msgs = [`+${a.visada}`];
+      if (typeof fim === 'number') msgs.unshift(`venceu nos pontos (${rs.pontos[0]} × ${rs.pontos[1]})`);
+      return { falta: null, continua: true, bolaNaMao: null, reposicionar: [], vencedor: typeof fim === 'number' ? fim : null, msgs };
+    }
+
+    // errou sem falta: passa a vez; colorida sem converter permite recusa (art. 4º, b)
+    rs.recusa = a.visada !== a.vez;
+    rs.fase = 'normal';
+    return { falta: null, continua: false, bolaNaMao: null, reposicionar: [], vencedor: null, msgs: [] };
+  },
+
+  /** @param {Partida} m */
+  placar(m) {
+    return [0, 1].map((t) => ({ texto: `${m.rs.pontos[t]} pts`, pontos: m.rs.pontos[t], bolas: [] }));
+  },
+
+  /** Montagem para repetir a saída. */
+  remonta() { return montaBolas(); },
+
+  repor: reporNaMarca,
+};
+
+return { MARCAS, PONTO_NEUTRO, PENA, reporNaMarca, decidido, SINUCA };
+};
+
+__reg["engine/bot.js"] = () => {
+/**
+ * Bot. Para cada bola legal × caçapa calcula a "bola fantasma", descarta o
+ * que está bloqueado, e então SIMULA as melhores com a física real, variando
+ * força e efeito. Escolhe pelo resultado (encaçapou? fez falta? ganhou?) e,
+ * nos níveis altos, pela posição em que a branca fica. Depois erra de
+ * propósito conforme o nível.
+ *
+ * Usa um gerador próprio (não o da partida): a tacada escolhida entra no
+ * histórico como qualquer outra, então o replay não depende do bot.
+ */
+
+const { BOT, R, W, H, MIRA_CACAPA } = __mod("engine/config.js");
+const { caminhoLivre, lancaRaio } = __mod("engine/physics.js");
+const { simulaTacada, alvosLegais, opcoesVisada, precisaCacapa } = __mod("engine/match.js");
+const { colocacaoValida, lugarNaZona } = __mod("engine/rules/comum.js");
+const { gauss } = __mod("engine/rng.js");
+
+/** @typedef {import('./match.js').Partida} Partida @typedef {import('./match.js').Tacada} Tacada */
+
+const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
+
+/**
+ * Tacadas diretas possíveis da posição (cx,cy) nas bolas `alvos`.
+ * @param {import('./physics.js').Bola[]} bolas @param {number} cx @param {number} cy @param {number[]} alvos
+ */
+function candidatos(bolas, cx, cy, alvos) {
+  /** @type {{ang:number, n:number, cacapa:number, corte:number, d1:number, d2:number, sc:number}[]} */
+  const lista = [];
+  for (const n of alvos) {
+    const b = bolas.find((o) => o.n === n && !o.fora);
+    if (!b) continue;
+    MIRA_CACAPA.forEach((p, k) => {
+      let dx = p.x - b.x, dy = p.y - b.y;
+      const d2 = Math.hypot(dx, dy);
+      dx /= d2; dy /= d2;
+      if (p.meio && Math.abs(dy) < 0.55) return;
+      const gx = b.x - dx * 2 * R, gy = b.y - dy * 2 * R;
+      if (gx < R || gx > W - R || gy < R || gy > H - R) return;
+      let ux = gx - cx, uy = gy - cy;
+      const d1 = Math.hypot(ux, uy);
+      if (d1 < 2) return;
+      ux /= d1; uy /= d1;
+      const corte = ux * dx + uy * dy;
+      if (corte < 0.22) return;
+      if (!caminhoLivre(bolas, cx, cy, gx, gy, [0, n]) || !caminhoLivre(bolas, b.x, b.y, p.x, p.y, [0, n])) return;
+      let sc = corte ** 2.2 / (1 + d1 / 700 + d2 / 450);
+      if (p.meio) sc *= Math.abs(dy);
+      lista.push({ ang: Math.atan2(uy, ux), n, cacapa: k, corte, d1, d2, sc });
+    });
+  }
+  return lista.sort((a, b) => b.sc - a.sc);
+}
+
+/** Força inicial estimada; a simulação refina. */
+const forcaEstimada = (/** @type {number} */ d1, /** @type {number} */ d2, /** @type {number} */ corte) => clamp(0.18 + (d1 * 0.45 + d2 / Math.max(corte, 0.3)) / 1700, 0.15, 1);
+
+/** Quantas boas opções o time tem na mesa `m` (para avaliar posição/defesa). @param {Partida} m */
+function opcoes(m) {
+  if (m.fase !== 'mira') return 0;
+  if (m.bolaNaMao) return 6;
+  const c = m.mundo.bolas.find((b) => b.n === 0);
+  if (!c) return 0;
+  const ops = opcoesVisada(m);
+  const alvos = ops ? [Math.min(...ops)] : alvosLegais(m);
+  return candidatos(m.mundo.bolas, c.x, c.y, alvos).filter((k) => k.sc > 0.25).length;
+}
+
+/**
+ * Nota de um resultado simulado, do ponto de vista de `time`.
+ * @param {Partida} antes @param {Partida} depois @param {import('./match.js').Resultado} res @param {number} time @param {boolean} posicao
+ */
+function nota(antes, depois, res, time, posicao) {
+  if (res.vencedor === time) return 1e5;
+  if (res.vencedor === 1 - time) return -1e5;
+  let v = 0;
+  if (antes.regra === 'sinuca') {
+    v += (depois.rs.pontos[time] - antes.rs.pontos[time]) * 40 - (depois.rs.pontos[1 - time] - antes.rs.pontos[1 - time]) * 40;
+    if (res.repetir) v -= 30;
+  }
+  if (res.falta) v -= antes.regra === 'sinuca' ? 60 : 400;
+  const minhaVez = depois.fase === 'mira' && depois.time === time;
+  if (minhaVez && !res.repetir) v += 220 + (posicao ? 25 * Math.min(6, opcoes(depois)) : 0);
+  else if (!minhaVez) v -= (posicao ? 18 : 6) * Math.min(6, opcoes(depois));
+  return v;
+}
+
+/** Melhor lugar para a branca com bola na mão. @param {Partida} m @param {number[]} alvos */
+function colocaBranca(m, alvos) {
+  const zona = /** @type {NonNullable<Partida['bolaNaMao']>} */ (m.bolaNaMao);
+  const bolas = m.mundo.bolas;
+  let melhor = { ...lugarNaZona(bolas, zona), sc: -1 };
+  for (const n of alvos) {
+    const b = bolas.find((o) => o.n === n && !o.fora);
+    if (!b) continue;
+    for (const p of MIRA_CACAPA) {
+      let dx = p.x - b.x, dy = p.y - b.y;
+      const d = Math.hypot(dx, dy); dx /= d; dy /= d;
+      for (const th of [-0.4, 0, 0.4]) for (const L of [100, 170, 260]) {
+        const a = Math.atan2(dy, dx) + th;
+        const x = b.x - dx * 2 * R - Math.cos(a) * L, y = b.y - dy * 2 * R - Math.sin(a) * L;
+        if (!colocacaoValida(bolas, zona, x, y)) continue;
+        const c = candidatos(bolas, x, y, alvos)[0];
+        if (c && c.sc > melhor.sc) melhor = { x, y, sc: c.sc };
+      }
+    }
+  }
+  return { x: melhor.x, y: melhor.y };
+}
+
+/**
+ * Escolhe a tacada do bot.
+ * @param {Partida} m @param {number} nivel 1..5 @param {{s:number}} rng gerador do bot
+ * @returns {Tacada}
+ */
+function planejaBot(m, nivel, rng) {
+  const cfg = BOT[clamp(Math.round(nivel), 1, BOT.length - 1)];
+  const time = m.time;
+  const ops = opcoesVisada(m);
+  const visadas = ops ?? [null];
+  const todosAlvos = ops ?? alvosLegais(m);
+
+  /** @type {{x:number,y:number}|undefined} */
+  let branca;
+  if (m.bolaNaMao) branca = m.rs.saida ? lugarNaZona(m.mundo.bolas, m.bolaNaMao) : colocaBranca(m, ops ? [Math.min(...ops)] : todosAlvos);
+  const c = /** @type {import('./physics.js').Bola} */ (m.mundo.bolas.find((b) => b.n === 0));
+  const cx = branca ? branca.x : c.x, cy = branca ? branca.y : c.y;
+  const cantar = precisaCacapa(m);
+
+  /** @type {{t:Tacada, v:number}|null} */
+  let melhor = null;
+  const prova = (/** @type {Tacada} */ t) => {
+    try {
+      const r = simulaTacada(m, t);
+      const v = nota(m, r.m, r.res, time, cfg.posicao);
+      if (!melhor || v > melhor.v) melhor = { t, v };
+    } catch { /* tacada inválida: ignora */ }
+  };
+  const base = (/** @type {number} */ ang, /** @type {number} */ forca, /** @type {number} */ ey, /** @type {number|null} */ visada, /** @type {number|undefined} */ cacapa) => {
+    /** @type {Tacada} */ const t = { ang, forca: clamp(forca, 0.05, 1), efeitoX: 0, efeitoY: ey };
+    if (branca) t.branca = branca;
+    if (visada != null) t.visada = visada;
+    if (cantar) t.cacapa = cacapa ?? 0;
+    return t;
+  };
+
+  if (m.rs.saida && m.regra !== 'sinuca') {
+    // saída de 8/9: forte, no ápice
+    const ap = /** @type {import('./physics.js').Bola} */ (m.mundo.bolas.find((b) => b.n === 1));
+    melhor = { t: base(Math.atan2(ap.y - cy, ap.x - cx), 1, 0, null, undefined), v: 0 };
+  } else if (m.rs.saida) {
+    // saída da sinuca: tocar fino na vermelha sem encaçapar
+    const v1 = /** @type {import('./physics.js').Bola} */ (m.mundo.bolas.find((b) => b.n === 1));
+    const a0 = Math.atan2(v1.y - cy, v1.x - cx), d = Math.hypot(v1.x - cx, v1.y - cy);
+    for (const off of [-0.8, -0.5, 0.5, 0.8]) for (const f of [0.3, 0.45]) prova(base(a0 + off * Math.asin(Math.min(1, 2 * R / d)), f, 0, 1, undefined));
+  } else {
+    /** @type {{ang:number, n:number, cacapa:number, corte:number, d1:number, d2:number, sc:number, visada:number|null}[]} */
+    let cands = [];
+    for (const vis of visadas) {
+      const alvos = vis == null ? alvosLegais(m) : [vis];
+      let lista = candidatos(m.mundo.bolas, cx, cy, alvos).map((k) => ({ ...k, visada: vis }));
+      // na sinuca, colorida com castigo só se for fácil
+      if (vis != null && ops) {
+        const vez = Math.min(...ops);
+        const castigo = vis !== vez && (m.rs.fase === 'normal' || m.rs.fase === 'extra');
+        if (castigo) lista = lista.filter((k) => k.corte > 0.88 && k.d1 + k.d2 < 650 && nivel >= 3);
+      }
+      cands.push(...lista);
+    }
+    cands.sort((a, b) => b.sc - a.sc);
+    cands = cands.slice(0, cfg.cand);
+    const efeitos = cfg.efeito ? [0, 0.45, -0.45] : [0];
+    for (const k of cands) {
+      const f0 = forcaEstimada(k.d1, k.d2, k.corte);
+      for (const mult of [0.85, 1.05, 1.35]) for (const ey of efeitos) prova(base(k.ang, f0 * mult, ey, k.visada, k.cacapa));
+    }
+    // defesa: se nada presta, procura um toque legal (direto, depois de tabela, depois varredura)
+    if (!melhor || /** @type {{v:number}} */ (melhor).v < 0) {
+      const alvoDef = ops ? [Math.min(...ops)] : todosAlvos;
+      const ruim = () => !melhor || /** @type {{v:number}} */ (melhor).v <= -300;
+      // direto: ângulos dentro da janela em que a branca ainda toca a bola
+      for (const n of alvoDef) {
+        const b = m.mundo.bolas.find((o) => o.n === n && !o.fora);
+        if (!b) continue;
+        const a0 = Math.atan2(b.y - cy, b.x - cx), d = Math.hypot(b.x - cx, b.y - cy);
+        const w = Math.asin(Math.min(1, (2 * R) / d));
+        for (let k = -8; k <= 8; k++) {
+          const ang = a0 + (k / 9) * w;
+          const r = lancaRaio(m.mundo.bolas, cx, cy, ang, 0);
+          if (!r.bola || r.bola.n !== n) continue;
+          for (const f of [0.25, 0.45]) prova(base(ang, f, 0, ops ? n : null, 0));
+        }
+      }
+      // de tabela: mira na imagem espelhada da bola em cada tabela
+      if (ruim()) {
+        for (const n of alvoDef) {
+          const b = m.mundo.bolas.find((o) => o.n === n && !o.fora);
+          if (!b) continue;
+          for (const [mx, my] of [[2 * R - b.x, b.y], [2 * (W - R) - b.x, b.y], [b.x, 2 * R - b.y], [b.x, 2 * (H - R) - b.y]]) {
+            const a = Math.atan2(my - cy, mx - cx), w = Math.asin(Math.min(1, (2 * R) / Math.hypot(mx - cx, my - cy)));
+            for (const k of [-0.6, 0, 0.6]) for (const f of [0.5, 0.8]) prova(base(a + k * w, f, 0, ops ? n : null, 0));
+          }
+        }
+      }
+      // último recurso: varredura
+      if (ruim()) for (let i = 0; i < 90; i++) prova(base((i / 90) * Math.PI * 2, 0.6, 0, ops ? alvoDef[0] : null, 0));
+    }
+  }
+  /** @type {Tacada} */
+  const escolhida = melhor ? /** @type {{t:Tacada}} */ (melhor).t : base(Math.atan2(H / 2 - cy, W / 2 - cx), 0.4, 0, ops ? Math.min(...ops) : null, 0);
+
+  // erro humano
+  const erroSaida = m.rs.saida ? 0.4 : 1;
+  return {
+    ...escolhida,
+    ang: escolhida.ang + gauss(rng) * cfg.erro * erroSaida * Math.PI / 180,
+    forca: clamp(escolhida.forca * (1 + gauss(rng) * cfg.forca), 0.05, 1),
+    efeitoY: clamp((escolhida.efeitoY ?? 0) + gauss(rng) * 0.05, -1, 1),
+  };
+}
+
+return { candidatos, planejaBot };
+};
+
+__reg["engine/luck.js"] = () => {
+/**
+ * Luck Shot: uma tacada, bola dourada (n = 16), cada caçapa com um
+ * multiplicador sorteado. Encaçapou a dourada sem a branca cair: ganha
+ * entrada × multiplicador daquela caçapa.
+ *
+ * O sorteio sai da semente do servidor e o resultado é recalculado lá a
+ * partir da tacada (ângulo, força, efeito) — o celular só anima.
+ */
+
+const { W, H, R, LUCK, TACOS } = __mod("engine/config.js");
+const { novaBola, criaMundo, tacar, simula } = __mod("engine/physics.js");
+const { criaRng, aleatorio, embaralha } = __mod("engine/rng.js");
+
+const DOURADA = 16;
+
+/** @param {number} seed */
+function criaLuck(seed) {
+  const rng = criaRng(seed);
+  const mult = embaralha(rng, [...LUCK.MULTIPLICADORES]);
+  const ob = novaBola(DOURADA, W * (0.3 + aleatorio(rng) * 0.4), H * (0.25 + aleatorio(rng) * 0.5));
+  let cx = 0, cy = 0, d = 0, tentativas = 0;
+  do {
+    cx = W * (0.08 + aleatorio(rng) * 0.84);
+    cy = R * 3 + aleatorio(rng) * (H - R * 6);
+    d = Math.hypot(cx - ob.x, cy - ob.y);
+  } while ((d < 180 || d > 430) && ++tentativas < 1000);
+  return { seed, mult, bolas: [novaBola(0, cx, cy), ob] };
+}
+
+/**
+ * Resolve uma tacada. Mesma função no servidor e no celular.
+ * @param {ReturnType<typeof criaLuck>} estado
+ * @param {{ang:number, forca:number, efeitoX?:number, efeitoY?:number}} t
+ */
+function resolveLuck(estado, t) {
+  const ok = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v);
+  if (!ok(t.ang) || !ok(t.forca) || t.forca < 0 || t.forca > 1) throw new Error('tacada malformada');
+  if (Math.hypot(t.efeitoX ?? 0, t.efeitoY ?? 0) > 1.0001) throw new Error('efeito fora do limite');
+  const mundo = criaMundo(estado.bolas.map((b) => ({ ...b })));
+  tacar(mundo, t, TACOS.padrao);
+  simula(mundo);
+  const branca = mundo.ev.caidas.find((c) => c.n === 0);
+  const dourada = mundo.ev.caidas.find((c) => c.n === DOURADA);
+  const mult = !branca && dourada ? estado.mult[dourada.cacapa] : 0;
+  return { mult, cacapa: dourada ? dourada.cacapa : -1, branca: !!branca, tocou: mundo.ev.primeira === DOURADA };
+}
+
+return { DOURADA, criaLuck, resolveLuck };
+};
+
+__reg["services/api.js"] = () => {
+/**
+ * Backend SIMULADO. Mesma interface (assíncrona) que o servidor real vai ter,
+ * para trocar por chamadas HTTP/WebSocket sem mexer na interface.
+ *
+ * Tudo o que um servidor de verdade faria está aqui, com os dados guardados no
+ * navegador — e é por isso que, nesta versão, um jogador pode editar o
+ * próprio saldo. Ver docs/ANTICHEAT.md para o que muda no back-end real.
+ *
+ * Regras de negócio já valendo:
+ *   - valores em centavos inteiros; aposta só das mesas da tabela (APOSTAS)
+ *   - mesa paga força o taco padrão
+ *   - o resultado não vem do celular: o servidor REFAZ a partida a partir do
+ *     histórico de tacadas e da semente que ele mesmo sorteou
+ *   - Luck Shot: multiplicadores e posição vêm da semente do servidor e a
+ *     tacada é resolvida no servidor
+ */
+
+const { APOSTAS, LUCK, TACOS, BOT } = __mod("engine/config.js");
+const { premioPorVencedor, apostaValida, premioLuck } = __mod("engine/economia.js");
+const { refazPartida, REGRAS } = __mod("engine/match.js");
+const { criaLuck, resolveLuck } = __mod("engine/luck.js");
+const { sementeNova } = __mod("engine/rng.js");
+
+const CHAVE = 'tacoDeOuro.v2';
+const DEPOSITO_MIN = 1000;
+const DEPOSITO_MAX = 500000;
+const FORMATOS = {
+  '1v1': { nome: 'Mesa normal', jogadores: 2 },
+  '2v2': { nome: 'Mesa 2v2', jogadores: 4 },
+  bot: { nome: 'Contra bot', jogadores: 2 },
+};
+
+/** Armazenamento: localStorage no navegador, memória no Node (testes). */
+function armazemNavegador() {
+  /** @type {Record<string,string>} */ const mem = {};
+  return {
+    ler(/** @type {string} */ k) { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } },
+    gravar(/** @type {string} */ k, /** @type {string} */ v) { try { localStorage.setItem(k, v); } catch { mem[k] = v; } },
+  };
+}
+function armazemMemoria() {
+  /** @type {Record<string,string>} */ const mem = {};
+  return { ler: (/** @type {string} */ k) => mem[k] ?? null, gravar: (/** @type {string} */ k, /** @type {string} */ v) => { mem[k] = v; } };
+}
+
+const NOMES = ['Rafa', 'Dudu', 'Bia', 'Léo', 'Nanda', 'Tiago', 'Júlia', 'Caio', 'Mel', 'Guto', 'Lara', 'Pedro'];
+
+/**
+ * @param {{ ler:(k:string)=>string|null, gravar:(k:string,v:string)=>void }} armazem
+ * @param {{ atraso?:number }} [opc]
+ */
+function criaApi(armazem, opc = {}) {
+  const atraso = opc.atraso ?? 250;
+  const espera = () => new Promise((r) => setTimeout(r, atraso * (0.6 + Math.random() * 0.8)));
+
+  /** @type {{ saldo:number, nome:string, extrato:any[], depositos:Record<string,any>, partidas:Record<string,any>, luck:Record<string,any>, stats:{v:number,d:number,luckPago:number,luckGanho:number,luckN:number} }} */
+  let db;
+  try { db = JSON.parse(armazem.ler(CHAVE) ?? ''); } catch { /* novo */ }
+  // @ts-ignore
+  if (!db || typeof db.saldo !== 'number') db = { saldo: 0, nome: 'Você', extrato: [], depositos: {}, partidas: {}, luck: {}, stats: { v: 0, d: 0, luckPago: 0, luckGanho: 0, luckN: 0 } };
+  const salva = () => armazem.gravar(CHAVE, JSON.stringify(db));
+  let seq = Date.now();
+  const id = (/** @type {string} */ p) => `${p}_${(seq++).toString(36)}`;
+
+  /** @param {string} tipo @param {number} valor centavos (com sinal) @param {string} desc */
+  function lanca(tipo, valor, desc) {
+    if (!Number.isInteger(valor)) throw new Error('valor não inteiro');
+    if (db.saldo + valor < 0) throw new Error('Saldo insuficiente');
+    db.saldo += valor;
+    db.extrato.unshift({ id: id('lan'), quando: Date.now(), tipo, valor, saldo: db.saldo, desc });
+    if (db.extrato.length > 300) db.extrato.length = 300;
+  }
+  const perfilPublico = () => ({ nome: db.nome, saldo: db.saldo, stats: { ...db.stats } });
+
+  return {
+    async perfil() { await espera(); return perfilPublico(); },
+
+    async extrato() { await espera(); return db.extrato.slice(0, 100); },
+
+    /** Cria uma cobrança Pix (simulada). @param {{valor:number}} p */
+    async criarDeposito({ valor }) {
+      await espera();
+      if (!Number.isInteger(valor) || valor < DEPOSITO_MIN || valor > DEPOSITO_MAX) throw new Error(`Depósito entre ${DEPOSITO_MIN / 100} e ${DEPOSITO_MAX / 100} reais`);
+      const dep = { id: id('dep'), valor, status: 'pendente', criado: Date.now(), copiaECola: `00020126TESTE${valor}5204000053039865802BR5913TACO DE OURO6009SAO PAULO62070503***6304TEST` };
+      db.depositos[dep.id] = dep; salva();
+      return dep;
+    },
+
+    /** No servidor real isto é o webhook do banco confirmando o Pix. @param {string} depId */
+    async confirmarDepositoTeste(depId) {
+      await espera();
+      const dep = db.depositos[depId];
+      if (!dep) throw new Error('Depósito não encontrado');
+      if (dep.status !== 'pendente') throw new Error('Depósito já processado');
+      dep.status = 'pago';
+      lanca('deposito', dep.valor, 'Depósito Pix (teste)');
+      salva();
+      return perfilPublico();
+    },
+
+    /** Mesas disponíveis. */
+    catalogo() {
+      return {
+        apostas: APOSTAS,
+        premio: (/** @type {number} */ a) => premioPorVencedor(a),
+        luck: LUCK.ENTRADAS,
+        niveis: BOT.slice(1).map((b, i) => ({ nivel: i + 1, nome: /** @type {any} */ (b).nome })),
+      };
+    },
+
+    /**
+     * Entra numa mesa: debita a aposta e devolve a configuração da partida.
+     * @param {{ regra:'8ball'|'9ball'|'sinuca', formato:'1v1'|'2v2'|'bot', aposta:number, nivel?:number, taco?:keyof typeof TACOS }} p
+     */
+    async entrarNaMesa(p) {
+      await espera();
+      if (!REGRAS[p.regra]) throw new Error('Modo de jogo inválido');
+      if (!FORMATOS[p.formato]) throw new Error('Formato inválido');
+      if (!apostaValida(p.aposta)) throw new Error('Mesa inválida');
+      if (p.formato === 'bot' && p.aposta !== 0) throw new Error('Contra bot é só mesa grátis');
+      const taco = p.aposta > 0 ? 'padrao' : (p.taco && TACOS[p.taco] ? p.taco : 'padrao');
+      const nomes = [...NOMES].sort(() => Math.random() - 0.5);
+      const nivelRival = p.formato === 'bot' ? Math.max(1, Math.min(5, p.nivel ?? 2)) : p.aposta >= 25000 ? 4 : p.aposta >= 2500 ? 3 : 2;
+      /** @type {import('../engine/match.js').Assento[]} */
+      const assentos = p.formato === '2v2'
+        ? [
+          { nome: db.nome, time: 0, ctrl: 'local' },
+          { nome: `${nomes[0]} (bot de teste)`, time: 0, ctrl: 'bot', nivel: 3 },
+          { nome: `${nomes[1]} (bot de teste)`, time: 1, ctrl: 'bot', nivel: nivelRival },
+          { nome: `${nomes[2]} (bot de teste)`, time: 1, ctrl: 'bot', nivel: nivelRival },
+        ]
+        : [
+          { nome: db.nome, time: 0, ctrl: 'local' },
+          { nome: p.formato === 'bot' ? `Bot ${/** @type {any} */ (BOT[nivelRival]).nome}` : `${nomes[0]} (bot de teste)`, time: 1, ctrl: 'bot', nivel: nivelRival },
+        ];
+      const config = { regra: p.regra, assentos, seed: sementeNova(), taco };
+      if (p.aposta > 0) lanca('aposta', -p.aposta, `Entrada ${FORMATOS[p.formato].nome} · ${REGRAS[p.regra].nome}`);
+      const pid = id('par');
+      db.partidas[pid] = { id: pid, config, aposta: p.aposta, formato: p.formato, status: 'aberta', criada: Date.now() };
+      salva();
+      return { partidaId: pid, config: JSON.parse(JSON.stringify(config)), aposta: p.aposta, premio: p.aposta ? premioPorVencedor(p.aposta) : 0 };
+    },
+
+    /**
+     * Encerra a partida. O servidor refaz tudo a partir do histórico; o que o
+     * celular "acha" que aconteceu não conta.
+     * @param {string} pid @param {import('../engine/match.js').Entrada[]} hist
+     */
+    async finalizarPartida(pid, hist) {
+      await espera();
+      const p = db.partidas[pid];
+      if (!p) throw new Error('Partida não encontrada');
+      if (p.status !== 'aberta') throw new Error('Partida já encerrada');
+      const m = refazPartida(p.config, hist);
+      if (m.fase !== 'fim' || m.vencedor === null) throw new Error('Histórico não termina a partida');
+      p.status = 'encerrada'; p.vencedor = m.vencedor; p.tacadas = hist.length;
+      const ganhou = m.vencedor === 0;
+      let premio = 0;
+      if (ganhou && p.aposta > 0) { premio = premioPorVencedor(p.aposta); lanca('premio', premio, `Prêmio ${FORMATOS[/** @type {'1v1'} */ (p.formato)].nome} · ${REGRAS[/** @type {'8ball'} */ (p.config.regra)].nome}`); }
+      if (ganhou) db.stats.v++; else db.stats.d++;
+      salva();
+      return { vencedor: m.vencedor, motivo: m.motivo, premio, saldo: db.saldo, verificado: true, placar: m.regra === 'sinuca' ? [...m.rs.pontos] : null };
+    },
+
+    /** @param {string} pid @param {import('../engine/match.js').Entrada[]} hist */
+    async abandonarPartida(pid, hist) {
+      return this.finalizarPartida(pid, [...hist, { tipo: 'abandono', time: 0 }]);
+    },
+
+    /** Partidas que ficaram abertas (o app fechou no meio): contam como abandono. */
+    async encerrarAbertas() {
+      for (const p of Object.values(db.partidas)) if (p.status === 'aberta') { p.status = 'abandonada'; db.stats.d++; }
+      salva();
+    },
+
+    /** @param {number} entrada */
+    async luckEntrar(entrada) {
+      await espera();
+      if (!LUCK.ENTRADAS.includes(entrada)) throw new Error('Entrada inválida');
+      lanca('luck', -entrada, 'Entrada Luck Shot');
+      const seed = sementeNova();
+      const lid = id('luck');
+      db.luck[lid] = { id: lid, seed, entrada, status: 'aberto' };
+      db.stats.luckN++; db.stats.luckPago += entrada;
+      salva();
+      return { luckId: lid, seed, entrada };
+    },
+
+    /** @param {string} lid @param {{ang:number, forca:number, efeitoX?:number, efeitoY?:number}} tacada */
+    async luckTacar(lid, tacada) {
+      await espera();
+      const l = db.luck[lid];
+      if (!l) throw new Error('Luck Shot não encontrado');
+      if (l.status !== 'aberto') throw new Error('Tacada já usada');
+      const r = resolveLuck(criaLuck(l.seed), tacada);
+      l.status = 'jogado';
+      const premio = r.mult ? premioLuck(l.entrada, r.mult) : 0;
+      if (premio) { lanca('luck-premio', premio, `Luck Shot x${String(r.mult).replace('.', ',')}`); db.stats.luckGanho += premio; }
+      salva();
+      return { ...r, premio, saldo: db.saldo };
+    },
+
+    /** Só para testes manuais: zera a conta. */
+    async zerarConta() {
+      db = { saldo: 0, nome: 'Você', extrato: [], depositos: {}, partidas: {}, luck: {}, stats: { v: 0, d: 0, luckPago: 0, luckGanho: 0, luckN: 0 } };
+      salva();
+      return perfilPublico();
+    },
+  };
+}
+
+return { DEPOSITO_MIN, DEPOSITO_MAX, FORMATOS, armazemNavegador, armazemMemoria, criaApi };
+};
+
+__reg["engine/economia.js"] = () => {
+/**
+ * Contas de dinheiro. Tudo em centavos inteiros: nada de 0,1 + 0,2.
+ */
+
+const { TAXA_CASA, APOSTAS } = __mod("engine/config.js");
+
+/** Prêmio de cada jogador vencedor. Em 1v1 e 2v2 cada um aposta `aposta`. */
+function premioPorVencedor(/** @type {number} */ aposta) {
+  return Math.floor(aposta * 2 * (1 - TAXA_CASA));
+}
+
+/** Quanto a casa fica numa mesa com `jogadores` apostando `aposta`. */
+function taxaDaMesa(/** @type {number} */ aposta, /** @type {number} */ jogadores) {
+  return aposta * jogadores - premioPorVencedor(aposta) * (jogadores / 2);
+}
+
+/** A aposta existe na tabela de mesas? (o servidor não aceita valor inventado) */
+const apostaValida = (/** @type {number} */ v) => APOSTAS.includes(v);
+
+/** Prêmio do Luck Shot, arredondado para baixo no centavo. */
+const premioLuck = (/** @type {number} */ entrada, /** @type {number} */ mult) => Math.floor(entrada * mult);
+
+return { premioPorVencedor, taxaDaMesa, apostaValida, premioLuck };
+};
+
+__reg["ui/theme.js"] = () => {
+/**
+ * TEMA — todo o visual do canvas mora aqui. Para trocar a aparência do jogo,
+ * mexa neste arquivo e nas variáveis do topo de styles.css; o motor não sabe
+ * que cor nada tem.
+ *
+ * Bolas: `bola(regra, n)` devolve { cor, listrada, rotulo }.
+ */
+
+const CORES_POOL = ['#f4f1e6', '#f2c12e', '#1f4fb5', '#d42a2a', '#5b2a86', '#f07a1a', '#1c8a4a', '#7a1f1f', '#141414'];
+const CORES_SINUCA = ['#f4f1e6', '#c8102e', '#f5c400', '#14804a', '#6b3a1f', '#1e4fc2', '#ef7fb0', '#121212'];
+
+const TEMA = {
+  fonte: 'Inter, system-ui, sans-serif',
+  madeira: ['#7a3318', '#4a1d10', '#2e110a'],
+  borracha: 0.7,              // quão mais escura que o pano é a tabela
+  bocal: '#050505',
+  diamante: '#efe3c2',
+  linhas: '#ffffff26',
+  /** pano por regra */
+  pano: { '8ball': '#1f5f8f', '9ball': '#16706a', sinuca: '#1f7a4a', luck: '#174f7d' },
+  guia: { ok: '#ffffffd9', erro: '#ff5b4b', fraca: '#ffffff66' },
+  taco: { ponteira: '#3d8fd1', ferrula: '#f1e3c2', haste: '#d6b176', cabo: '#2b1309', fim: '#120804' },
+  luck: { ficha: '#000000a0', aro: '#e3b23c', texto: '#ffe28a', quente: '#ffd447' },
+  dourada: '#e3b23c',
+  cantada: '#ffd447',
+
+  /** @param {string} regra @param {number} n */
+  bola(regra, n) {
+    if (n === 0) return { cor: CORES_POOL[0], listrada: false, rotulo: '' };
+    if (n === 16) return { cor: this.dourada, listrada: false, rotulo: '★' };
+    if (regra === 'sinuca') return { cor: CORES_SINUCA[n], listrada: false, rotulo: String(n) };
+    return { cor: CORES_POOL[n > 8 ? n - 8 : n], listrada: n > 8, rotulo: String(n) };
+  },
+};
+
+return { TEMA };
+};
+
+__reg["ui/render.js"] = () => {
+/**
+ * Desenho no canvas, em coordenadas da mesa (0..W × 0..H). Só lê o TEMA e o
+ * estado; não altera nada.
+ */
+
+const { W, H, R, RAIL, CACAPAS, TABELAS } = __mod("engine/config.js");
+const { LINHA_CABECEIRA, PE, BAULK, RAIO_D } = __mod("engine/rules/comum.js");
+const { MARCAS } = __mod("engine/rules/sinuca.js");
+const { TEMA } = __mod("ui/theme.js");
+
+const TAU = Math.PI * 2;
+
+function disco(/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
+function escurece(/** @type {string} */ hex, /** @type {number} */ f) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `rgb(${[(n >> 16) * f | 0, ((n >> 8) & 255) * f | 0, (n & 255) * f | 0]})`;
+}
+
+/**
+ * @param {CanvasRenderingContext2D} c
+ * @param {{ regra:string, pano:string, bolas:import('../engine/physics.js').Bola[], rot:number,
+ *   mults?:number[], cacapaQuente?:number, cantada?:number|null, zona?:string|null, visada?:number|null }} o
+ */
+function desenhaMesa(c, o) {
+  const md = c.createLinearGradient(0, -RAIL, 0, H + RAIL);
+  md.addColorStop(0, TEMA.madeira[0]); md.addColorStop(0.5, TEMA.madeira[1]); md.addColorStop(1, TEMA.madeira[2]);
+  c.fillStyle = md; c.beginPath(); c.roundRect(-RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, 26); c.fill();
+  c.strokeStyle = '#ffffff22'; c.lineWidth = 2; c.stroke();
+  const pg = c.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.62);
+  pg.addColorStop(0, o.pano); pg.addColorStop(1, escurece(o.pano, 0.55));
+  c.fillStyle = pg; c.fillRect(-10, -10, W + 20, H + 20);
+  // tabelas (borracha)
+  c.fillStyle = escurece(o.pano, TEMA.borracha);
+  for (const s of TABELAS) {
+    c.beginPath();
+    if (s[1] === s[3]) { const k = s[1] === 0 ? -1 : 1; c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); c.lineTo(s[2] + 8, s[3] + 12 * k); c.lineTo(s[0] - 8, s[1] + 12 * k); }
+    else { const k = s[0] === 0 ? -1 : 1; c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); c.lineTo(s[2] + 12 * k, s[3] + 8); c.lineTo(s[0] + 12 * k, s[1] - 8); }
+    c.fill();
+  }
+  c.fillStyle = TEMA.diamante;
+  for (let i = 1; i < 8; i++) { if (i === 4) continue; disco(c, W * i / 8, -RAIL / 2, 3); disco(c, W * i / 8, H + RAIL / 2, 3); }
+  for (let i = 1; i < 4; i++) { disco(c, -RAIL / 2, H * i / 4, 3); disco(c, W + RAIL / 2, H * i / 4, 3); }
+  for (const p of CACAPAS) { c.fillStyle = TEMA.bocal; disco(c, p.x, p.y, p.r + 3); }
+  // marcações
+  c.strokeStyle = TEMA.linhas; c.lineWidth = 1.5; c.fillStyle = TEMA.linhas;
+  if (o.regra === 'sinuca') {
+    c.beginPath(); c.moveTo(BAULK, 0); c.lineTo(BAULK, H); c.stroke();
+    c.beginPath(); c.arc(BAULK, H / 2, RAIO_D, Math.PI / 2, Math.PI * 1.5); c.stroke();
+    for (const p of Object.values(MARCAS)) disco(c, p.x, p.y, 2);
+  } else if (o.regra !== 'luck') {
+    c.beginPath(); c.moveTo(LINHA_CABECEIRA, 0); c.lineTo(LINHA_CABECEIRA, H); c.stroke();
+    disco(c, PE.x, PE.y, 3);
+  }
+  if (o.zona === 'D') { c.fillStyle = '#ffffff14'; c.beginPath(); c.moveTo(BAULK, H / 2 - RAIO_D); c.arc(BAULK, H / 2, RAIO_D, -Math.PI / 2, Math.PI / 2, true); c.closePath(); c.fill(); }
+  if (o.zona === 'cabeceira') { c.fillStyle = '#ffffff10'; c.fillRect(0, 0, LINHA_CABECEIRA, H); }
+  // multiplicadores do Luck Shot
+  if (o.mults) o.mults.forEach((m, k) => {
+    const p = CACAPAS[k], ix = p.x < W / 2 - 1 ? 1 : p.x > W / 2 + 1 ? -1 : 0, iy = p.y < H / 2 ? 1 : -1;
+    const quente = o.cacapaQuente === k;
+    c.save(); c.translate(p.x + ix * 44, p.y + iy * (ix ? 44 : 52)); c.rotate(-o.rot);
+    c.fillStyle = quente ? TEMA.luck.quente : TEMA.luck.ficha; disco(c, 0, 0, 19);
+    c.strokeStyle = TEMA.luck.aro; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = quente ? '#2a1a00' : TEMA.luck.texto; c.font = `800 14px ${TEMA.fonte}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('x' + String(m).replace('.', ','), 0, 1); c.restore();
+  });
+  // caçapa cantada
+  if (o.cantada != null) {
+    const p = CACAPAS[o.cantada];
+    c.strokeStyle = TEMA.cantada; c.lineWidth = 3; c.setLineDash([6, 5]); c.beginPath(); c.arc(p.x, p.y, p.r + 9, 0, TAU); c.stroke(); c.setLineDash([]);
+  }
+  for (const b of o.bolas) if (!b.fora) desenhaBola(c, b, o.regra, o.rot, o.visada === b.n);
+}
+
+/** @param {CanvasRenderingContext2D} c @param {import('../engine/physics.js').Bola} b @param {string} regra @param {number} rot @param {boolean} [destaque] */
+function desenhaBola(c, b, regra, rot, destaque) {
+  const t = TEMA.bola(regra, b.n);
+  c.save(); c.translate(b.x, b.y); c.rotate(-rot);
+  if (destaque) { c.strokeStyle = TEMA.cantada; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, R + 4, 0, TAU); c.stroke(); }
+  c.fillStyle = '#00000059'; c.beginPath(); c.ellipse(2.5, 3.5, R, R * 0.9, 0, 0, TAU); c.fill();
+  c.beginPath(); c.arc(0, 0, R, 0, TAU); c.save(); c.clip();
+  c.fillStyle = t.listrada ? CORBRANCA : t.cor; c.fillRect(-R, -R, 2 * R, 2 * R);
+  if (t.listrada) { c.fillStyle = t.cor; c.fillRect(-R, -R * 0.56, 2 * R, R * 1.12); }
+  if (t.rotulo) {
+    c.fillStyle = '#f8f5ec'; disco(c, 0, 0, R * 0.5);
+    c.fillStyle = '#111'; c.font = `800 ${t.rotulo.length > 1 ? 8 : 10}px ${TEMA.fonte}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(t.rotulo, 0, 0.6);
+  }
+  const g = c.createRadialGradient(-R * 0.4, -R * 0.45, 1, 0, 0, R * 1.05);
+  g.addColorStop(0, '#ffffffb0'); g.addColorStop(0.35, '#ffffff10'); g.addColorStop(1, '#0000006e');
+  c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R);
+  c.restore(); c.restore();
+}
+const CORBRANCA = '#f4f1e6';
+
+/**
+ * Linha-guia: até o primeiro contato, bola fantasma, direção da bola-objeto e da branca.
+ * @param {CanvasRenderingContext2D} c
+ * @param {{x:number,y:number}} branca @param {number} ang @param {{t:number, bola:import('../engine/physics.js').Bola|null}} raio
+ * @param {boolean} legal @param {number} alcance multiplicador do taco
+ */
+function desenhaGuia(c, branca, ang, raio, legal, alcance) {
+  const dx = Math.cos(ang), dy = Math.sin(ang), ex = branca.x + dx * raio.t, ey = branca.y + dy * raio.t;
+  c.strokeStyle = TEMA.guia.ok; c.lineWidth = 1.6;
+  c.beginPath(); c.moveTo(branca.x + dx * R, branca.y + dy * R); c.lineTo(ex, ey); c.stroke();
+  if (!raio.bola) return;
+  c.strokeStyle = legal ? TEMA.guia.ok : TEMA.guia.erro;
+  c.beginPath(); c.arc(ex, ey, R, 0, TAU); c.stroke();
+  if (!legal) { c.beginPath(); c.moveTo(ex - 6, ey - 6); c.lineTo(ex + 6, ey + 6); c.moveTo(ex + 6, ey - 6); c.lineTo(ex - 6, ey + 6); c.stroke(); return; }
+  let nx = raio.bola.x - ex, ny = raio.bola.y - ey; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+  c.beginPath(); c.moveTo(raio.bola.x, raio.bola.y); c.lineTo(raio.bola.x + nx * 80 * alcance, raio.bola.y + ny * 80 * alcance); c.stroke();
+  const d = dx * nx + dy * ny, tx = dx - d * nx, ty = dy - d * ny;
+  c.strokeStyle = TEMA.guia.fraca;
+  c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex + tx * 60 * alcance, ey + ty * 60 * alcance); c.stroke();
+}
+
+/** @param {CanvasRenderingContext2D} c @param {{x:number,y:number}} b @param {number} ang @param {number} puxada 0..1 */
+function desenhaTaco(c, b, ang, puxada) {
+  const dx = Math.cos(ang), dy = Math.sin(ang), recuo = R + 6 + puxada * 90, L = 420;
+  const x0 = b.x - dx * recuo, y0 = b.y - dy * recuo, x1 = x0 - dx * L, y1 = y0 - dy * L;
+  c.lineCap = 'round';
+  c.strokeStyle = '#00000055'; c.lineWidth = 9; c.beginPath(); c.moveTo(x0 + 4, y0 + 6); c.lineTo(x1 + 4, y1 + 6); c.stroke();
+  const g = c.createLinearGradient(x0, y0, x1, y1), t = TEMA.taco;
+  g.addColorStop(0, t.ponteira); g.addColorStop(0.015, t.ferrula); g.addColorStop(0.55, t.haste); g.addColorStop(0.56, t.cabo); g.addColorStop(1, t.fim);
+  c.strokeStyle = g; c.lineWidth = 7; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  c.lineCap = 'butt';
+}
+
+return { desenhaMesa, desenhaBola, desenhaGuia, desenhaTaco };
+};
+
+__reg["ui/sound.js"] = () => {
+/** Sons sintetizados (sem arquivos). Só tocam depois do primeiro toque do jogador. */
+
+/** @type {AudioContext|null} */
+let ac = null;
+let ultimo = 0;
+
+function acordaSom() {
+  try {
+    // @ts-ignore
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch { ac = null; }
+}
+
+const TIPOS = {
+  bola: { f: 1900, d: 0.05, onda: 'triangle' },
+  tabela: { f: 380, d: 0.07, onda: 'sine' },
+  cacapa: { f: 110, d: 0.25, onda: 'sine' },
+  taco: { f: 900, d: 0.06, onda: 'triangle' },
+};
+
+/** @param {string} tipo @param {number} forca 0..1 */
+function som(tipo, forca) {
+  if (!ac) return;
+  const t = ac.currentTime;
+  if (t - ultimo < 0.012) return;
+  ultimo = t;
+  const s = TIPOS[/** @type {keyof typeof TIPOS} */ (tipo)];
+  if (!s) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = /** @type {OscillatorType} */ (s.onda); o.frequency.value = s.f;
+  g.gain.setValueAtTime(Math.max(0.0001, Math.min(0.45, forca * 0.5)), t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + s.d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + s.d);
+}
+
+return { acordaSom, som };
+};
+__mod("ui/app.js");
+</script>
+</body>
+</html>

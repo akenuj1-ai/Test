@@ -17,6 +17,19 @@
 No beta, os adversários de 1v1 e 2v2 são **bots de teste** (nível pelo
 valor da mesa) até o online existir.
 
+## Beta 3: visual novo
+
+- Interface refeita: topo com carteira e nível, navegação Jogar / Luck Shot / Skins
+  (embaixo no celular), destaque com uma mesa que joga sozinha, fichas de cassino
+  por valor de mesa, fontes embutidas (Lilita One e Outfit).
+- **Bolas que rolam**: giram em 3D conforme o rolamento e o efeito do motor; a branca tem
+  pontos para o giro ficar visível. Sombras suaves, bola caindo na caçapa.
+- **Skins** (só visual): 5 bolas (Resina, Marfim, Neon, Mármore, Royal), 5 mesas, 6 tacos.
+  Nível e XP liberam as skins; há uma chave "Liberar tudo (teste)".
+- Mesa nova: feltro com textura, madeira com veios, caçapas com aro metálico, losangos de madrepérola.
+- Taco afilado com anéis e animação de golpe; mira com bola fantasma e linha animada.
+- HUD com bolas desenhadas, relógio circular, som liga/desliga e vibração ao encaçapar.
+
 ## Próximos passos
 
 1. **Decidir o Luck Shot** (ver `docs/ANTICHEAT.md` §3.1): hoje um robô

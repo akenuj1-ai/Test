@@ -3,54 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d1a">
 <title>Taco de Ouro</title>
-<meta name="claude:search" content="Jogo de sinuca para celular e computador em versão beta, com tema de cassino: sinuca brasileira, 8-ball e 9-ball, em mesa normal 1 contra 1, mesa 2 contra 2 ou contra bot. Mesas com valores de entrada predefinidos, depósito simulado em modo teste, extrato e o Luck Shot com multiplicadores nas caçapas. Mesa de feltro com borda de madeira, efeito na branca, linha-guia e barra de força.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Inter:wght@400;600;800&display=swap">
+<meta name="claude:search" content="Jogo de sinuca para celular e computador em versão beta, com tema de cassino: sinuca brasileira, 8-ball e 9-ball, em mesa normal 1 contra 1, mesa 2 contra 2 ou contra bot. Bolas que rolam em 3D com efeito, skins de bolas, mesas e tacos, mesas com valores de entrada predefinidos, depósito simulado em modo teste e o Luck Shot com multiplicadores nas caçapas.">
+<link rel="stylesheet" href="./fonts.css">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 
-<header class="topo">
- <div class="marca"><span class="logo">Taco de Ouro</span><span class="beta">BETA</span></div>
+<header class="topo" id="topo">
+ <div class="marca"><span id="logoMarca"></span><span class="logo">Taco de Ouro</span><span class="beta">BETA</span></div>
+ <nav class="navTopo" id="navTopo" aria-label="Seções"></nav>
  <div class="carteira">
-  <button id="btExtrato" class="saldo" aria-label="Ver extrato"><span class="moeda"></span><span id="saldo">R$ 0,00</span></button>
-  <button id="btDepositar" class="btn">Depositar</button>
+  <button id="btNivel" class="nivel" aria-label="Nível e progresso"><i class="anel" id="nivelAnel"></i><b id="nivelNum">1</b></button>
+  <button id="btSom" class="iconeBt" aria-label="Som ligado"></button>
+  <button id="btExtrato" class="saldo" aria-label="Ver extrato"><span class="moeda" id="moedaIco"></span><span id="saldo">R$ 0,00</span></button>
+  <button id="btDepositar" class="btn pequeno"><span id="icoMais"></span><span class="rot">Depositar</span></button>
  </div>
 </header>
 
 <main id="lobby">
- <section class="faixa">
-  <h1>Escolha o jogo</h1>
-  <div class="regras" id="regras"></div>
- </section>
- <section class="faixa">
-  <div class="abas" id="formatos" role="tablist" aria-label="Formato"></div>
-  <p class="sub" id="formatoInfo"></p>
-  <div class="mesas" id="mesas"></div>
-  <div class="tacos" id="tacos"></div>
- </section>
- <section class="faixa">
-  <div class="luck">
-   <div>
-    <h2>Luck Shot</h2>
-    <p>Pague a entrada e ganhe uma tacada. Cada caçapa recebe um multiplicador sorteado. Encaçape a bola dourada e leve a entrada vezes o multiplicador daquela caçapa. Se a branca cair ou a dourada ficar na mesa, perde a entrada.</p>
-    <div class="pilulas" id="multsLista"></div>
-    <div class="fichas" id="fichas"></div>
+ <section class="vista" id="vJogar">
+  <div class="heroi">
+   <canvas id="demo" aria-hidden="true"></canvas>
+   <div class="heroiTexto">
+    <span class="etiqueta">Beta com dinheiro de teste</span>
+    <h1>Sinuca com cara de cassino</h1>
+    <p>Bolas que rolam de verdade, efeito, e mesas de R$ 5 a R$ 1.000.</p>
+    <div class="heroiAcoes"><button id="rapido" class="btn grande"><span id="icoRapido"></span>Jogo rápido</button><small id="rapidoInfo"></small></div>
    </div>
-   <div class="luckStats" id="luckStats"></div>
+  </div>
+
+  <div class="secao">
+   <h2 class="tit">Modo de jogo</h2>
+   <div class="regras" id="regras"></div>
+  </div>
+  <div class="secao">
+   <h2 class="tit">Formato e mesa</h2>
+   <div class="abas" id="formatos" role="tablist" aria-label="Formato"></div>
+   <p class="sub" id="formatoInfo"></p>
+   <div class="mesas" id="mesas"></div>
+   <p class="nota" id="tacoInfo"></p>
   </div>
  </section>
+
+ <section class="vista" id="vLuck" hidden>
+  <div class="luck">
+   <div class="luckTexto">
+    <span class="etiqueta">Uma tacada, um prêmio</span>
+    <h1>Luck Shot</h1>
+    <p>Pague a entrada e ganhe uma tacada. Cada caçapa recebe um multiplicador sorteado. Encaçape a bola dourada e leve a entrada vezes o multiplicador daquela caçapa. Se a branca cair ou a dourada ficar na mesa, a entrada é perdida.</p>
+    <div class="pilulas" id="multsLista"></div>
+    <h3 class="mini">Escolha a entrada</h3>
+    <div class="fichas" id="fichas"></div>
+    <div class="luckStats" id="luckStats"></div>
+   </div>
+   <canvas id="luckPrevia" aria-hidden="true"></canvas>
+  </div>
+ </section>
+
+ <section class="vista" id="vSkins" hidden>
+  <div class="skinsTopo">
+   <div>
+    <span class="etiqueta">Só visual · não muda a física nem o resultado</span>
+    <h1>Skins</h1>
+    <div class="xp" id="xpBarra"></div>
+   </div>
+   <label class="chave"><input type="checkbox" id="liberaTudo"><span>Liberar tudo (teste)</span></label>
+  </div>
+  <div class="skinsGrade">
+   <canvas id="skinPrevia" aria-label="Pré-visualização da skin"></canvas>
+   <div>
+    <div class="abas" id="skinAbas" role="tablist" aria-label="Tipo de skin"></div>
+    <div class="skinsLista" id="skinsLista"></div>
+   </div>
+  </div>
+ </section>
+
  <footer class="rodape">Versão beta · dinheiro de teste, nenhum pagamento real · proibido para menores de 18 anos</footer>
 </main>
 
+<nav class="barra" id="navBaixo" aria-label="Seções"></nav>
+
 <section id="jogo" hidden>
  <div class="hud">
-  <button id="sair" aria-label="Sair da mesa">←</button>
+  <button id="sair" class="iconeBt" aria-label="Sair da mesa"></button>
   <div class="time" id="t0"></div>
   <div class="centro"><small id="hRegra"></small><b id="hPremio"></b><span id="relogio"></span></div>
   <div class="time dir" id="t1"></div>
+  <button id="btSomJogo" class="iconeBt" aria-label="Som"></button>
  </div>
  <div class="palco">
   <div class="mesaWrap" id="wrap">
@@ -59,9 +100,9 @@
    <div class="visadas" id="visadas" hidden></div>
   </div>
   <div class="ctl">
-   <div class="efeito" id="efeito" role="slider" aria-label="Efeito na branca: arraste o ponto; toque duplo zera" tabindex="0"><i id="efeitoPonto"></i></div>
-   <div class="fino"><button id="esq" aria-label="Ajuste fino da mira, anti-horário">↺</button><button id="dir" aria-label="Ajuste fino da mira, horário">↻</button></div>
-   <div class="forca" id="forca" aria-label="Barra de força: arraste e solte para tacar"><div class="fill" id="fill"></div><div class="lbl">PUXE E SOLTE</div></div>
+   <div class="efeitoBox"><div class="efeito" id="efeito" role="slider" aria-label="Efeito na branca: arraste o ponto; toque duplo zera" tabindex="0"><i id="efeitoPonto"></i></div><small>Efeito</small></div>
+   <div class="fino"><button id="esq" aria-label="Ajuste fino da mira, anti-horário"></button><button id="dir" aria-label="Ajuste fino da mira, horário"></button></div>
+   <div class="forca" id="forca" aria-label="Barra de força: arraste e solte para tacar"><div class="fill" id="fill"></div><div class="lbl" id="forcaLbl">PUXE E SOLTE</div></div>
   </div>
  </div>
 </section>

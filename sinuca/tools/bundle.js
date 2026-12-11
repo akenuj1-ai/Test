@@ -16,6 +16,7 @@ const SRC = resolve(RAIZ, 'src');
 const ENTRADA = resolve(SRC, 'ui/app.js');
 const HTML = resolve(SRC, 'ui/index.html');
 const CSS = resolve(SRC, 'ui/styles.css');
+const FONTES = resolve(SRC, 'ui/fonts.css');
 const SAIDA = resolve(RAIZ, 'dist/taco-de-ouro.html');
 
 const PROIBIDO = [
@@ -62,10 +63,11 @@ __mod(${JSON.stringify(idDe(ENTRADA))});
 `.replace(/<\/script>/gi, '<\\/script>');
 
 let html = await readFile(HTML, 'utf8');
-const css = await readFile(CSS, 'utf8');
+const css = (await readFile(FONTES, 'utf8')) + '\n' + (await readFile(CSS, 'utf8'));
 if (!html.includes('<link rel="stylesheet" href="./styles.css">')) throw new Error('index.html sem o link de styles.css');
 if (!html.includes('<script type="module" src="./app.js"></script>')) throw new Error('index.html sem o script app.js');
-html = html.replace('<link rel="stylesheet" href="./styles.css">', () => `<style>\n${css}\n</style>`)
+if (!html.includes('<link rel="stylesheet" href="./fonts.css">')) throw new Error('index.html sem o link de fonts.css');
+html = html.replace('<link rel="stylesheet" href="./fonts.css">\n', '').replace('<link rel="stylesheet" href="./styles.css">', () => `<style>\n${css}\n</style>`)
   .replace('<script type="module" src="./app.js"></script>', () => `<script type="module">${script}</script>`);
 await mkdir(dirname(SAIDA), { recursive: true });
 await writeFile(SAIDA, html);

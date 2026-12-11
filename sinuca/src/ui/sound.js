@@ -3,6 +3,11 @@
 /** @type {AudioContext|null} */
 let ac = null;
 let ultimo = 0;
+let silencio = false;
+
+/** Liga ou desliga o som. */
+export function setMudo(/** @type {boolean} */ v) { silencio = v; }
+export function estaMudo() { return silencio; }
 
 export function acordaSom() {
   try {
@@ -21,7 +26,7 @@ const TIPOS = {
 
 /** @param {string} tipo @param {number} forca 0..1 */
 export function som(tipo, forca) {
-  if (!ac) return;
+  if (!ac || silencio) return;
   const t = ac.currentTime;
   if (t - ultimo < 0.012) return;
   ultimo = t;

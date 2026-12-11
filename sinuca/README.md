@@ -30,16 +30,24 @@ src/engine/          o motor: zero DOM, zero Math.random, roda no Node e no nave
   economia.js        prêmios e taxa da casa (centavos inteiros)
 src/services/api.js  backend simulado (perfil, depósito, mesas, extrato, Luck Shot)
 src/ui/              a parte visual (pode ser refeita sem mexer no motor)
-  theme.js           TODAS as cores/estilos do que é desenhado no canvas
+  skins.js           catálogo de skins (bolas, mesas, tacos), raridade, nível e XP
+  ballfx.js          bolas 3D: orientação por bola, giram com o rolamento do motor (follow, puxada, efeito)
+  render.js          mesa (madeira, feltro, caçapas, diamantes), mira com bola fantasma, taco
+  icons.js           ícones SVG, logo e fichas de cassino (tudo em código)
+  theme.js           valores do canvas que não dependem de skin
+  fonts.css          Lilita One + Outfit embutidas em base64 (o jogo funciona offline)
   styles.css         variáveis CSS no topo: cores, fontes, raios
-  render.js          desenho da mesa, bolas, mira e taco
-  app.js             telas, controles e o loop do jogo
+  index.html         telas
+  app.js             lobby, skins, partida, controles e o loop do jogo
 docs/ANTICHEAT.md    como pensar o anti-cheat (com medição do risco do Luck Shot)
 ```
 
 ## Trocar o visual
 
-- Cores do pano, madeira, bolas, linha-guia, taco: `src/ui/theme.js`.
+- Skins de bola, mesa e taco: `src/ui/skins.js` (um item novo na lista já aparece na loja).
+  Um estilo novo de bola (como Neon ou Mármore) é uma função em `ballfx.js` que
+  recebe o ponto da superfície e devolve a cor.
+- Linha-guia, cor padrão do pano de cada modo: `src/ui/theme.js`.
 - Cores e fontes das telas: variáveis no topo de `src/ui/styles.css`.
 - Layout das telas: `src/ui/index.html` + `styles.css`.
 - `app.js` só conversa com o motor por funções (`criaPartida`,
@@ -56,5 +64,14 @@ Veja `docs/ANTICHEAT.md` antes de ligar dinheiro real.
 
 ## Para testes automáticos
 
-`window.__taco` expõe o estado e atalhos (`jogar`, `dispara`,
+`window.__taco` expõe o estado e atalhos (`jogar`, `dispara`, `vista`,
 `turbo.x` para acelerar o tempo). Remover antes de produção.
+
+## Como as bolas rolam
+
+O motor já calcula, para cada bola, a velocidade do centro (`vx, vy`), a da
+superfície (`rx, ry`) e o efeito lateral (`sz`). `ballfx.js` transforma isso
+em velocidade angular e gira um quaternion por bola. A textura é procedural:
+para cada pixel da esfera ele descobre qual ponto da bola aparece ali e pinta
+conforme a skin. Nada disso entra no motor, então o resultado das partidas
+continua idêntico no servidor.

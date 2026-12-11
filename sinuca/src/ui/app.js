@@ -34,17 +34,23 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
     return e;
   }
   const NOME_REGRA = { sinuca: 'Sinuca brasileira', '8ball': '8-ball', '9ball': '9-ball' };
+  /** Cada mesa tem um nome de salão, do boteco ao cassino. */
+  const NOME_MESA = /** @type {Record<number,string>} */ ({ 0: 'Amistoso', 500: 'Boteco', 1000: 'Bar da Esquina', 2500: 'Clube', 5000: 'Salão Nobre', 10000: 'Copacabana', 25000: 'Las Vegas', 50000: 'Monte Carlo', 100000: 'Macau' });
+  /** Persona de cada nível de bot. */
+  const PERSONA = /** @type {Record<string,string>} */ ({ Iniciante: 'Zé Bolinha', 'Fácil': 'Tio Tacão', 'Médio': 'Dona Caçapa', 'Difícil': 'Mestre Efeito', Mestre: 'O Professor' });
 
-  /** @type {{ regra:'sinuca'|'8ball'|'9ball', formato:'1v1'|'2v2'|'bot', vista:'jogar'|'luck'|'skins', skin:{bolas:string, mesas:string, tacos:string}, xp:number, liberaTudo:boolean, mudo:boolean, perfil:any }} */
-  const L = { regra: 'sinuca', formato: '1v1', vista: 'jogar', skin: { bolas: 'resina', mesas: 'modo', tacos: 'madeira' }, xp: 0, liberaTudo: false, mudo: false, perfil: { saldo: 0, stats: { v: 0, d: 0, luckN: 0, luckPago: 0, luckGanho: 0 } } };
+  /** @type {{ regra:'sinuca'|'8ball'|'9ball', formato:'1v1'|'2v2'|'bot', vista:'jogar'|'luck'|'skins', skin:{bolas:string, mesas:string, tacos:string}, xp:number, liberaTudo:boolean, mudo:boolean, apelido:string, perfil:any }} */
+  const L = { regra: 'sinuca', formato: '1v1', vista: 'jogar', skin: { bolas: 'resina', mesas: 'modo', tacos: 'madeira' }, xp: 0, liberaTudo: false, mudo: false, apelido: `Jogador${100 + Math.floor(Math.random() * 900)}`, perfil: { saldo: 0, stats: { v: 0, d: 0, luckN: 0, luckPago: 0, luckGanho: 0 } } };
+  function limpaApelido(/** @type {string} */ t) { return t.replace(/[^\p{L}\d _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14); }
   try {
     const p = JSON.parse(localStorage.getItem('tacoDeOuro.lobby') ?? '{}');
     if (p.regra in REGRAS) L.regra = p.regra; if (p.formato in FORMATOS) L.formato = p.formato;
     if (p.skin) for (const t of /** @type {const} */ (['bolas', 'mesas', 'tacos'])) if (SKINS[t].some((x) => x.id === p.skin[t])) L.skin[t] = p.skin[t];
     if (Number.isFinite(p.xp)) L.xp = Math.max(0, p.xp); L.liberaTudo = !!p.liberaTudo; L.mudo = !!p.mudo;
+    if (typeof p.apelido === 'string' && limpaApelido(p.apelido)) L.apelido = limpaApelido(p.apelido);
   } catch { /* sem preferências */ }
   setMudo(L.mudo);
-  const lembra = () => { try { localStorage.setItem('tacoDeOuro.lobby', JSON.stringify({ regra: L.regra, formato: L.formato, skin: L.skin, xp: L.xp, liberaTudo: L.liberaTudo, mudo: L.mudo })); } catch { /* ok */ } };
+  const lembra = () => { try { localStorage.setItem('tacoDeOuro.lobby', JSON.stringify({ regra: L.regra, formato: L.formato, skin: L.skin, xp: L.xp, liberaTudo: L.liberaTudo, mudo: L.mudo, apelido: L.apelido })); } catch { /* ok */ } };
 
   // ===================== modal e avisos =====================
   /** @param {{titulo:string, texto?:string, grande?:string, selo?:string, xp?:string, corpo?:Node[], acoes?:[string, ()=>void, boolean?][]}} o */
@@ -138,6 +144,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
   function pintaTopo() {
     const pr = progresso(L.xp);
     $('nivelNum').textContent = String(pr.nivel);
+    $('perfilNome').textContent = L.apelido; $('perfilSub').textContent = `Nível ${pr.nivel}`;
     $('nivelAnel').style.setProperty('--p', String(clamp(pr.fracao, 0, 1)));
     $('btNivel').title = `Nível ${pr.nivel} · faltam ${pr.falta} XP`;
     $('btSom').innerHTML = icone(estaMudo() ? 'mudo' : 'som', 22); $('btSomJogo').innerHTML = $('btSom').innerHTML;
@@ -147,7 +154,15 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
   $('btSom').onclick = alternaSom; $('btSomJogo').onclick = alternaSom;
   $('btNivel').onclick = () => {
     const pr = progresso(L.xp);
-    modal({ titulo: `Nível ${pr.nivel}`, texto: `${pr.xp} XP. Faltam ${pr.falta} XP para o nível ${pr.nivel + 1}. Cada partida rende XP: vitória +40, derrota +15. O nível libera skins.`, acoes: [['Ver skins', () => vista('skins')], ['Fechar', () => {}]] });
+    const inp = /** @type {HTMLInputElement} */ (el('input', { class: 'apelidoIn', maxlength: '14', value: L.apelido, 'aria-label': 'Seu apelido', autocomplete: 'off', spellcheck: 'false' }));
+    const barra = el('div', { class: 'xp' }, [el('div', { class: 'fio' }, [el('i', { style: `width:${Math.round(clamp(pr.fracao, 0, 1) * 100)}%` })]), el('small', {}, [`${pr.xp} XP · faltam ${pr.falta} para o nível ${pr.nivel + 1}`])]);
+    const st = L.perfil.stats;
+    modal({
+      titulo: 'Seu perfil', corpo: [el('label', { class: 'rotulo' }, ['Apelido na mesa']), inp, el('label', { class: 'rotulo' }, [`Nível ${pr.nivel}`]), barra,
+        el('div', { class: 'statsMini' }, [el('span', {}, [el('b', {}, [String(st.v)]), 'vitórias']), el('span', {}, [el('b', {}, [String(st.d)]), 'derrotas']), el('span', {}, [el('b', {}, [String(st.luckN)]), 'Luck Shots'])])],
+      acoes: [['Salvar', () => { const n = limpaApelido(inp.value); if (n) { L.apelido = n; lembra(); pintaTopo(); } }], ['Ver skins', () => vista('skins')]],
+    });
+    setTimeout(() => inp.select(), 50);
   };
 
   // ===================== lobby =====================
@@ -273,7 +288,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
       for (const n of cat.niveis) {
         const b = el('button', { class: 'mesa', style: `--c1:${corDaFicha(cores[n.nivel - 1])[0]}` }, [
           svg(fichaSvg(cores[n.nivel - 1], String(n.nivel), 62)),
-          el('span', { class: 'mesaInfo' }, [el('b', {}, [n.nome]), el('small', {}, [`Nível ${n.nivel} de 5 · grátis`])]),
+          el('span', { class: 'mesaInfo' }, [el('b', {}, [PERSONA[n.nome] ?? n.nome]), el('small', {}, [`${n.nome} · `, el('span', { class: 'estrelas', 'aria-label': `dificuldade ${n.nivel} de 5` }, ['★'.repeat(n.nivel) + '☆'.repeat(5 - n.nivel)])])]),
           el('span', { class: 'ir' }, ['Jogar']),
         ]);
         b.onclick = () => { acordaSom(); jogar({ regra: L.regra, formato: 'bot', aposta: 0, nivel: n.nivel }); };
@@ -285,8 +300,8 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
         const b = el('button', { class: `mesa${falta ? ' falta' : ''}`, style: `--c1:${corDaFicha(a)[0]}` }, [
           svg(fichaSvg(a, a ? String(a / 100) : 'LIVRE', 62)),
           el('span', { class: 'mesaInfo' }, [
-            el('b', {}, [a ? curta(a) : 'Grátis']),
-            a ? el('small', {}, [L.formato === '2v2' ? 'Prêmio por jogador ' : 'Prêmio ', el('em', {}, [moeda(cat.premio(a))])]) : el('small', {}, ['Sem aposta, só diversão']),
+            el('b', {}, [NOME_MESA[a] ?? curta(a)]),
+            a ? el('small', {}, [`Entrada ${curta(a)} · `, L.formato === '2v2' ? 'prêmio/jogador ' : 'prêmio ', el('em', {}, [moeda(cat.premio(a))])]) : el('small', {}, ['Grátis · sem aposta']),
           ]),
           el('span', { class: 'ir' }, [falta ? 'Depositar' : 'Jogar']),
         ]);
@@ -422,7 +437,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
     let r;
     try { r = await api.entrarNaMesa({ ...cfg, taco: tacoStats() }); } catch (e) { $('busca').hidden = true; erro(e); return; }
     $('buscaTit').textContent = cfg.formato === '2v2' ? 'Times formados' : 'Mesa pronta';
-    $('buscaAssentos').replaceChildren(...r.config.assentos.map((/** @type {any} */ a) => el('div', { class: `t${a.time}` }, [a.nome])));
+    $('buscaAssentos').replaceChildren(...r.config.assentos.map((/** @type {any} */ a) => el('div', { class: `t${a.time}` }, [nomeDe(a)])));
     await dorme(900);
     $('busca').hidden = true;
     const m = criaPartida(r.config);
@@ -445,7 +460,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
     hud(); visadas();
     if (s.ctrl === 'bot') { J.relogio = null; vezDoBot(); return; }
     J.relogio = performance.now() + RELOGIO_TACADA * 1000;
-    const quem = J.m.ordem[J.m.time].length > 1 ? `${s.nome}, sua vez` : 'Sua vez';
+    const quem = J.m.ordem[J.m.time].length > 1 ? `${nomeDe(s)}, sua vez` : 'Sua vez';
     if (m.bolaNaMao) toast(`${primeira ? 'Saída. ' : ''}${quem}: bola na mão — arraste a branca (${ZONAS[m.bolaNaMao].nome})`, 4000);
     else if (precisaCacapa(m)) toast('Na 8: toque numa caçapa para cantar', 3500);
     else if (!primeira) toast(quem, 1500);
@@ -455,7 +470,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
     if (!J?.m) return;
     const m = J.m, s = /** @type {import('../engine/match.js').Assento} */ (assento());
     J.pensando = true;
-    toast(`${s.nome} está pensando…`, 1500);
+    toast(`${nomeDe(s)} está pensando…`, 1500);
     setTimeout(() => {
       if (!J || J.m !== m || m.fase !== 'mira') return;
       const t = planejaBot(m, s.nivel ?? 2, J.rngBot);
@@ -506,7 +521,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
     partes.push(...res.msgs.filter((x) => !/^venceu|^encaçapou a bola|^fez três|^abandonou/.test(x)));
     if (m.fase === 'fim') { fimPartida(); return; }
     const s = /** @type {import('../engine/match.js').Assento} */ (assento());
-    if (!res.continua || res.falta) partes.push(s.ctrl === 'local' ? 'sua vez' : `vez de ${s.nome}`);
+    if (!res.continua || res.falta) partes.push(s.ctrl === 'local' ? 'sua vez' : `vez de ${nomeDe(s)}`);
     if (partes.length) toast(partes.join(' · '), 3200);
     iniciaVez();
   }
@@ -528,7 +543,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
       titulo: ganhei ? 'Vitória!' : 'Derrota',
       grande: jogo.aposta ? (ganhei ? `+${moeda(r.premio)}` : `−${moeda(jogo.aposta)}`) : '',
       selo: `Conferido pelo servidor · ${m.hist.length} jogadas`, xp: `+${ganho} XP${subiu ? ` · nível ${subiu}!` : ''}`,
-      texto: `${ganhei ? (m.ordem[0].length > 1 ? 'Seu time venceu' : 'Você venceu') : `${quem.nome.replace(' (bot de teste)', '')}${m.ordem[1].length > 1 ? ' e parceiro venceram' : ' venceu'}`}${motivo}.${placar}`,
+      texto: `${ganhei ? (m.ordem[0].length > 1 ? 'Seu time venceu' : 'Você venceu') : `${nomeDe(quem)}${m.ordem[1].length > 1 ? ' e parceiro venceram' : ' venceu'}`}${motivo}.${placar}`,
       acoes: [[`Jogar de novo${jogo.aposta ? ` (${curta(jogo.aposta)})` : ''}`, () => jogar(jogo.cfg), jogo.aposta > L.perfil.saldo], ['Voltar ao lobby', voltaLobby]],
     });
   }
@@ -573,28 +588,46 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
   }
 
   // ===================== HUD =====================
+  /** Nome de exibição de um assento: apelido do jogador, persona do bot. */
+  function nomeDe(/** @type {import('../engine/match.js').Assento} */ a) {
+    if (a.ctrl === 'local') return L.apelido;
+    const n = a.nome.replace(' (bot de teste)', '');
+    return n.startsWith('Bot ') ? (PERSONA[n.slice(4)] ?? n) : n;
+  }
+  const tagDe = (/** @type {import('../engine/match.js').Assento} */ a) => a.ctrl === 'local' ? `Nv ${nivelDe(L.xp)}` : a.nome.startsWith('Bot ') ? a.nome.slice(4) : 'Bot';
+  /** Avatar redondo com iniciais e cor estável por nome. */
+  function avatar(/** @type {string} */ nome, /** @type {string} */ cls = '') {
+    let h = 0; for (const ch of nome) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const ini = nome.split(/\s+/).filter((w) => /^[\p{L}\d]/u.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+    return el('span', { class: `av ${cls}`, style: `--h:${h % 360}` }, [el('span', { class: 'ini' }, [ini])]);
+  }
   function hud() {
     if (!J) return;
+    $('poteFicha').innerHTML = fichaSvg(J.aposta || 0, '', 26);
     if (J.tipo === 'luck' && J.luck) {
       const l = J.luck;
-      $('t0').replaceChildren(el('div', { class: 'nomes' }, [el('span', { class: 'vez' }, ['Você'])]), el('div', { class: 'info' }, [`saldo ${moeda(L.perfil.saldo)}`]));
+      $('t0').replaceChildren(avatar(L.apelido, 'vez'), el('div', { class: 'txt' }, [el('div', { class: 'pn' }, [el('b', {}, [L.apelido]), el('span', { class: 'tag' }, [`Nv ${nivelDe(L.xp)}`])]), el('div', { class: 'rack' }, [el('span', { class: 'pt' }, [`Saldo ${moeda(L.perfil.saldo)}`])])]));
       $('t0').className = 'time on';
-      $('t1').replaceChildren(el('div', { class: 'nomes' }, ['Maior prêmio']), el('div', { class: 'info' }, [moeda(l.entrada * Math.max(...l.est.mult))]));
+      $('t1').replaceChildren(el('div', { class: 'txt' }, [el('div', { class: 'pn' }, [el('b', {}, ['Maior prêmio'])]), el('div', { class: 'rack' }, [el('span', { class: 'pt ouro' }, [moeda(l.entrada * Math.max(...l.est.mult))])])]));
       $('t1').className = 'time dir';
-      $('hRegra').textContent = 'Luck Shot'; $('hPremio').textContent = `Entrada ${curta(l.entrada)}`; $('relogio').textContent = '';
+      $('hRegra').textContent = 'Luck Shot'; $('hPremio').textContent = curta(l.entrada); $('relogio').textContent = '';
       return;
     }
     const m = /** @type {NonNullable<typeof J.m>} */ (J.m), pl = regraDe(m).placar(m), vez = assentoDaVez(m);
     for (const t of /** @type {const} */ ([0, 1])) {
-      const box = $(`t${t}`);
-      box.className = `time${t ? ' dir' : ''}${m.time === t && m.fase !== 'fim' ? ' on' : ''}`;
-      const nomes = el('div', { class: 'nomes' }, m.ordem[t].map((i) => el('span', { class: i === vez && m.fase !== 'fim' ? 'vez' : '' }, [m.assentos[i].nome.replace(' (bot de teste)', ' · bot')])));
-      const info = el('div', { class: 'info' }, [el('span', { class: 'pt' }, [pl[t].texto])]);
-      for (const n of pl[t].bolas) info.append(bolaIcone(n, m.regra, 'bola ' + n));
-      box.replaceChildren(nomes, info);
+      const box = $(`t${t}`), ativo = m.time === t && m.fase !== 'fim';
+      box.className = `time${t ? ' dir' : ''}${ativo ? ' on' : ''}${m.ordem[t].length > 1 ? ' dupla' : ''}`;
+      const avs = el('div', { class: 'avs' }, m.ordem[t].map((i) => avatar(nomeDe(m.assentos[i]), i === vez && m.fase !== 'fim' ? 'vez' : '')));
+      const nomes = el('div', { class: 'pn' }, m.ordem[t].flatMap((i, k) => [k ? el('i', { class: 'sep' }, ['&']) : '', el('b', { class: i === vez && m.fase !== 'fim' ? 'vez' : '' }, [nomeDe(m.assentos[i])])]).filter(Boolean));
+      const a0 = m.assentos[m.ordem[t][0]];
+      if (m.ordem[t].length === 1) nomes.append(el('span', { class: `tag${a0.ctrl === 'local' ? ' eu' : ''}` }, [tagDe(a0)]));
+      const rack = el('div', { class: 'rack' }, [el('span', { class: 'pt' }, [pl[t].texto])]);
+      for (const n of pl[t].bolas) rack.append(bolaIcone(n, m.regra, 'bola ' + n));
+      box.replaceChildren(avs, el('div', { class: 'txt' }, [nomes, rack]));
     }
-    $('hRegra').textContent = `${NOME_REGRA[m.regra]} · ${FORMATOS[/** @type {'1v1'} */ (J.cfg.formato)].nome}`;
-    $('hPremio').textContent = J.aposta ? `Prêmio ${moeda(J.premio)}` : 'Grátis';
+    const mesaNome = NOME_MESA[J.aposta] ?? '';
+    $('hRegra').textContent = J.cfg.formato === 'bot' ? `Treino · ${NOME_REGRA[m.regra]}` : J.aposta ? `${mesaNome} · ${NOME_REGRA[m.regra]}` : NOME_REGRA[m.regra];
+    $('hPremio').textContent = J.aposta ? moeda(J.premio) : 'Amistoso';
   }
 
   /** Bolinha desenhada com a skin equipada (HUD e escolha da visada). */
@@ -661,49 +694,76 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
     } else if (Math.hypot(p.x - c.x, p.y - c.y) > R) J.mira.ang = Math.atan2(p.y - c.y, p.x - c.x);
   }
 
-  // força
-  const fc = $('forca');
+  // força: arrasta o taco para trás no trilho e solta
+  const fc = $('forca'), trilho = /** @type {HTMLElement} */ (fc.querySelector('.trilho'));
   /** @type {null|{v:number}} */ let fIni = null;
-  const eixo = (/** @type {PointerEvent} */ e) => { const r = fc.getBoundingClientRect(), vert = r.height > r.width; return { v: vert ? e.clientY : e.clientX, len: (vert ? r.height : r.width) * 0.85 }; };
-  fc.addEventListener('pointerdown', (e) => { acordaSom(); if (!podeAgir()) return; fc.setPointerCapture(e.pointerId); fIni = eixo(e); });
+  const eixo = (/** @type {PointerEvent} */ e) => { const r = trilho.getBoundingClientRect(), vert = r.height > r.width; return { v: vert ? e.clientY : e.clientX, len: (vert ? r.height : r.width) * 0.8 }; };
+  fc.addEventListener('pointerdown', (e) => { acordaSom(); if (!podeAgir()) return; fc.setPointerCapture(e.pointerId); fIni = eixo(e); fc.classList.add('ativa'); });
   fc.addEventListener('pointermove', (e) => { if (!fIni || !J || !podeAgir()) return; const q = eixo(e); J.mira.forca = clamp((q.v - fIni.v) / q.len, 0, 1); pintaForca(); });
-  fc.addEventListener('pointerup', () => { if (!fIni) return; fIni = null; if (J && podeAgir() && J.mira.forca > 0.02) tacaHumano(); if (J) J.mira.forca = 0; pintaForca(); });
-  fc.addEventListener('pointercancel', () => { fIni = null; if (J) J.mira.forca = 0; pintaForca(); });
+  fc.addEventListener('pointerup', () => { if (!fIni) return; fIni = null; fc.classList.remove('ativa'); if (J && podeAgir() && J.mira.forca > 0.02) tacaHumano(); if (J) J.mira.forca = 0; pintaForca(); });
+  fc.addEventListener('pointercancel', () => { fIni = null; fc.classList.remove('ativa'); if (J) J.mira.forca = 0; pintaForca(); });
+  fc.addEventListener('keydown', (e) => {
+    if (!J || !podeAgir()) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { J.mira.forca = clamp(J.mira.forca + (e.key === 'ArrowDown' ? 0.05 : -0.05), 0, 1); pintaForca(); e.preventDefault(); e.stopPropagation(); }
+    if ((e.key === 'Enter' || e.key === ' ') && J.mira.forca > 0.02) { e.preventDefault(); tacaHumano(); J.mira.forca = 0; pintaForca(); }
+  });
+  fc.tabIndex = 0;
   function pintaForca() {
-    const f = $('fill'), p = `${(J ? J.mira.forca : 0) * 100}%`, deitada = fc.clientWidth > fc.clientHeight;
-    f.style.height = deitada ? '' : p; f.style.width = deitada ? p : '';
-    const pc = Math.round((J ? J.mira.forca : 0) * 100);
-    $('forcaLbl').textContent = pc > 0 ? `${pc}%` : 'PUXE E SOLTE';
+    const f = J ? J.mira.forca : 0, pc = Math.round(f * 100);
+    fc.style.setProperty('--f', String(f));
+    fc.style.setProperty('--cor', f < 0.5 ? '#3ee08f' : f < 0.8 ? '#ffd447' : '#ff5a6e');
+    fc.setAttribute('aria-valuenow', String(pc));
+    $('forcaLbl').textContent = pc > 0 ? `${pc}%` : 'Força';
+    $('fill').style.removeProperty('height'); $('fill').style.removeProperty('width');
   }
 
-  // efeito
-  const ef = $('efeito');
+  // efeito: botão abre a bola grande
+  const ef = $('efeitoGrande'), pop = $('efeitoPop');
   /** @param {PointerEvent} e */
   function poeEfeito(e) {
     if (!J || !podeAgir()) return;
-    const r = ef.getBoundingClientRect();
-    let x = (e.clientX - r.left - r.width / 2) / (r.width / 2 - 8), y = (e.clientY - r.top - r.height / 2) / (r.height / 2 - 8);
+    const r = ef.getBoundingClientRect(), m = r.width * 0.09;
+    let x = (e.clientX - r.left - r.width / 2) / (r.width / 2 - m), y = (e.clientY - r.top - r.height / 2) / (r.height / 2 - m);
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     J.mira.ex = x; J.mira.ey = -y; pintaEfeito();
   }
+  const abreEfeito = (/** @type {boolean} */ sim) => { pop.hidden = !sim; if (sim) { pintaEfeito(); ef.focus(); } };
+  $('efeitoBt').addEventListener('click', () => { acordaSom(); if (podeAgir()) abreEfeito(true); });
+  $('efeitoOk').addEventListener('click', () => abreEfeito(false));
+  $('efeitoZera').addEventListener('click', () => { if (J && podeAgir()) { J.mira.ex = 0; J.mira.ey = 0; pintaEfeito(); } });
+  pop.addEventListener('pointerdown', (e) => { if (e.target === pop) abreEfeito(false); });
   let efArrasto = false;
-  ef.addEventListener('pointerdown', (e) => { acordaSom(); ef.setPointerCapture(e.pointerId); efArrasto = true; poeEfeito(e); });
+  ef.addEventListener('pointerdown', (e) => { ef.setPointerCapture(e.pointerId); efArrasto = true; poeEfeito(e); });
   ef.addEventListener('pointermove', (e) => { if (efArrasto) poeEfeito(e); });
   ef.addEventListener('pointerup', () => { efArrasto = false; });
   ef.addEventListener('dblclick', () => { if (J && podeAgir()) { J.mira.ex = 0; J.mira.ey = 0; pintaEfeito(); } });
   ef.addEventListener('keydown', (e) => {
     if (!J || !podeAgir()) return;
     const d = 0.1, k = e.key;
-    if (k === 'ArrowUp') J.mira.ey += d; else if (k === 'ArrowDown') J.mira.ey -= d; else if (k === 'ArrowLeft') J.mira.ex -= d; else if (k === 'ArrowRight') J.mira.ex += d; else if (k === '0') { J.mira.ex = J.mira.ey = 0; } else return;
+    if (k === 'ArrowUp') J.mira.ey += d; else if (k === 'ArrowDown') J.mira.ey -= d; else if (k === 'ArrowLeft') J.mira.ex -= d; else if (k === 'ArrowRight') J.mira.ex += d; else if (k === '0') { J.mira.ex = J.mira.ey = 0; } else if (k === 'Escape' || k === 'Enter') { abreEfeito(false); return; } else return;
     e.preventDefault(); e.stopPropagation();
     const l = Math.hypot(J.mira.ex, J.mira.ey); if (l > 1) { J.mira.ex /= l; J.mira.ey /= l; }
     pintaEfeito();
   });
   function pintaEfeito() {
-    const p = $('efeitoPonto'), ex = J ? J.mira.ex : 0, ey = J ? J.mira.ey : 0;
-    const raio = ef.clientWidth / 2 - 8;
-    p.style.left = `${ef.clientWidth / 2 + ex * raio}px`; p.style.top = `${ef.clientHeight / 2 - ey * raio}px`;
+    const ex = J ? J.mira.ex : 0, ey = J ? J.mira.ey : 0;
+    for (const [bola, ponto] of [[$('efeito'), $('efeitoPonto')], [ef, $('efeitoPontoG')]]) {
+      const k = bola === ef ? 41 : 33; ponto.style.left = `${50 + ex * k}%`; ponto.style.top = `${50 - ey * k}%`;
+    }
+    $('efeitoBt').classList.toggle('mexido', Math.hypot(ex, ey) > 0.05);
   }
+
+  // ajuste fino: roda com estrias
+  const roda = $('estrias');
+  /** @type {null|{v:number, vert:boolean}} */ let rIni = null;
+  let rodaOff = 0;
+  roda.addEventListener('pointerdown', (e) => { if (!podeAgir()) return; roda.setPointerCapture(e.pointerId); const vert = roda.clientHeight > roda.clientWidth; rIni = { v: vert ? e.clientY : e.clientX, vert }; });
+  roda.addEventListener('pointermove', (e) => {
+    if (!rIni || !J || !podeAgir()) return;
+    const v = rIni.vert ? e.clientY : e.clientX, d = v - rIni.v; rIni.v = v;
+    J.mira.ang += d * 0.0009 * (rIni.vert ? 1 : -1); rodaOff += d; roda.style.setProperty('--o', `${rodaOff}px`);
+  });
+  for (const ev of ['pointerup', 'pointercancel']) roda.addEventListener(ev, () => { rIni = null; });
 
   // ajuste fino
   let rep = 0;
@@ -767,7 +827,8 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
         const resta = Math.max(0, (J.relogio - t) / 1000);
         const r = $('relogio'), txt = String(Math.ceil(resta));
         if (r.textContent !== txt) r.textContent = txt;
-        r.style.setProperty('--p', String(resta / RELOGIO_TACADA)); r.classList.toggle('urgente', resta < 10);
+        const av = /** @type {HTMLElement|null} */ (document.querySelector('#jogo .av.vez'));
+        if (av) { av.style.setProperty('--p', String(resta / RELOGIO_TACADA)); av.classList.toggle('urgente', resta < 10); }
         if (resta <= 0) { J.relogio = null; depoisDaTacada(estourouTempo(J.m)); }
       } else if ($('relogio').textContent) $('relogio').textContent = '';
       if (J) desenha();
@@ -827,7 +888,7 @@ import { icone, logoSvg, fichaSvg, corDaFicha } from './icons.js';
   $('icoRapido').innerHTML = icone('raio', 22);
   $('moedaIco').innerHTML = fichaSvg(100000, '$', 30);
   $('sair').innerHTML = icone('voltar', 22);
-  $('esq').innerHTML = icone('esq', 22); $('dir').innerHTML = icone('dir', 22);
+  $('esq').innerHTML = icone('esq', 18); $('dir').innerHTML = icone('dir', 18);
   montaNav();
   vista('jogar');
 }

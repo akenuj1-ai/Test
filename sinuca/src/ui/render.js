@@ -109,15 +109,23 @@ function criaFundo(regra, pano, mesa, k) {
     c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); c.stroke();
   }
 
-  // caçapas: boca preta com aro metálico
+  // caçapas: capa de metal só sobre a madeira + boca funda
+  c.save();
+  c.beginPath(); c.rect(-RAIL - 2, -RAIL - 2, W + 2 * RAIL + 4, H + 2 * RAIL + 4); c.rect(-12, -12, W + 24, H + 24); c.clip('evenodd');
   for (const p of CACAPAS) {
-    const fundo = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r + 4);
-    fundo.addColorStop(0, '#000'); fundo.addColorStop(0.7, '#050505'); fundo.addColorStop(1, '#1b1511');
-    c.fillStyle = fundo; disco(c, p.x, p.y, p.r + 4);
-    const aro = c.createLinearGradient(p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r);
-    aro.addColorStop(0, tom(mesa.ferragem, 1.25)); aro.addColorStop(0.5, tom(mesa.ferragem, 0.7)); aro.addColorStop(1, tom(mesa.ferragem, 1.1));
-    c.strokeStyle = aro; c.lineWidth = 4.5; c.beginPath(); c.arc(p.x, p.y, p.r + 6.5, 0, TAU); c.stroke();
-    c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, p.r + 9.2, 0, TAU); c.stroke();
+    const canto = p.x < 0 || p.x > W, rc = p.r + (canto ? 17 : 13);
+    const g = c.createLinearGradient(p.x - rc, p.y - rc, p.x + rc, p.y + rc);
+    g.addColorStop(0, tom(mesa.ferragem, 1.35)); g.addColorStop(0.45, tom(mesa.ferragem, 0.85)); g.addColorStop(1, tom(mesa.ferragem, 0.5));
+    c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 6 * k; c.fillStyle = g; disco(c, p.x, p.y, rc); c.restore();
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.beginPath(); c.arc(p.x, p.y, rc - 1.2, Math.PI * 1.05, Math.PI * 1.7); c.stroke();
+  }
+  c.restore();
+  for (const p of CACAPAS) {
+    const rb = p.r + 2;
+    const fundo = c.createRadialGradient(p.x, p.y - rb * 0.25, 1, p.x, p.y, rb);
+    fundo.addColorStop(0, '#000'); fundo.addColorStop(0.75, '#030303'); fundo.addColorStop(1, '#2a2420');
+    c.fillStyle = fundo; disco(c, p.x, p.y, rb);
+    c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, rb + 0.6, 0, TAU); c.stroke();
   }
 
   // mira: losangos de madrepérola

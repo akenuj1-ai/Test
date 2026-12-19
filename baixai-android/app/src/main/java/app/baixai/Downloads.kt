@@ -95,33 +95,54 @@ object Downloads {
         try {
             Engine.awaitReady()
             set(id) { it.copy(status = Status.DOWNLOADING, message = "Preparando…") }
-            val req = Engine.downloadRequest(r.info.url, r.quality.id, r.preferH264, r.item, outDir.absolutePath)
             val streams = r.quality.streams
             var stream = 0
             var best = 0f
-
-            YoutubeDL.getInstance().execute(req, id) { _, _, line ->
-                when {
-                    line.startsWith("[download] Destination:") -> stream++
-                    line.startsWith("[Merger]") -> set(id) {
-                        it.copy(status = Status.PROCESSING, message = "Juntando vídeo e áudio…", stats = "", progress = max(it.progress, 0.95f))
-                    }
-                    line.startsWith("[ExtractAudio]") -> set(id) {
-                        it.copy(status = Status.PROCESSING, message = "Extraindo áudio…", stats = "", progress = max(it.progress, 0.95f))
-                    }
-                    line.startsWith("[download]") -> {
-                        val p = Engine.parseProgress(line) ?: return@execute
-                        val idx = (stream.coerceAtLeast(1) - 1).coerceAtMost(streams - 1)
-                        val frac = ((idx + p.percent / 100f) / streams) * 0.95f
-                        best = max(best, frac)
-                        val stats = listOfNotNull(p.size, p.speed).joinToString(" · ")
-                        val what = when {
-                            r.quality.id == "audio" -> "Baixando áudio…"
-                            streams > 1 && idx >= 1 -> "Baixando áudio…"
-                            else -> "Baixando vídeo…"
+            for (attempt in 0 until Engine.MAX_ATTEMPTS) {
+                val req = Engine.downloadRequest(r.info.url, r.quality.id, r.preferH264, r.item, outDir.absolutePath, attempt)
+                try {
+                    YoutubeDL.getInstance().execute(req, id) { _, _, line ->
+                        when {
+                            line.startsWith("[download] Destination:") -> stream++
+                            line.startsWith("[Merger]") -> set(id) {
+                                it.copy(status = Status.PROCESSING, message = "Juntando vídeo e áudio…", stats = "", progress = max(it.progress, 0.95f))
+                            }
+                            line.startsWith("[ExtractAudio]") -> set(id) {
+                                it.copy(status = Status.PROCESSING, message = "Extraindo áudio…", stats = "", progress = max(it.progress, 0.95f))
+                            }
+                            line.startsWith("[download]") -> {
+                                val p = Engine.parseProgress(line) ?: return@execute
+                                val idx = (stream.coerceAtLeast(1) - 1).coerceAtMost(streams - 1)
+                                val frac = ((idx + p.percent / 100f) / streams) * 0.95f
+                                best = max(best, frac)
+                                val stats = listOfNotNull(p.size, p.speed).joinToString(" · ")
+                                val what = when {
+                                    r.quality.id == "audio" -> "Baixando áudio…"
+                                    streams > 1 && idx >= 1 -> "Baixando áudio…"
+                                    else -> "Baixando vídeo…"
+                                }
+                                set(id) { it.copy(status = Status.DOWNLOADING, progress = best, message = what, stats = stats) }
+                            }
                         }
-                        set(id) { it.copy(status = Status.DOWNLOADING, progress = best, message = what, stats = stats) }
                     }
+                    break
+                } catch (e: YoutubeDL.CanceledException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (!Engine.isForbidden(e.message) || attempt + 1 >= Engine.MAX_ATTEMPTS) throw e
+                    // 403: apaga o que veio pela metade e tenta de outro jeito
+                    outDir.listFiles()?.forEach { it.deleteRecursively() }
+                    stream = 0; best = 0f
+                    val next = attempt + 2
+                    if (next == Engine.MAX_ATTEMPTS) {
+                        // última tentativa: antes, garante o motor mais novo (sites mudam e o yt-dlp corrige rápido)
+                        set(id) { it.copy(status = Status.DOWNLOADING, progress = 0f, stats = "",
+                            message = "O site recusou (403). Atualizando o motor…") }
+                        Engine.updateIfStale(app, 3600 * 1000L)
+                    }
+                    set(id) { it.copy(status = Status.DOWNLOADING, progress = 0f, stats = "",
+                        message = "O site recusou (403). Tentando de outro jeito ($next/${Engine.MAX_ATTEMPTS})…") }
                 }
             }
 

@@ -51,8 +51,55 @@ object Engine {
     suspend fun update(context: Context): Boolean = withContext(Dispatchers.IO) {
         awaitReady()
         val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+        context.getSharedPreferences("engine", Context.MODE_PRIVATE).edit()
+            .putLong("lastUpdateCheck", System.currentTimeMillis()).apply()
         _version.value = YoutubeDL.getInstance().versionName(context) ?: YoutubeDL.getInstance().version(context)
         status == YoutubeDL.UpdateStatus.DONE
+    }
+
+    /** Atualiza só se a última verificação foi há mais de [maxAgeMs]. Nunca lança erro. */
+    suspend fun updateIfStale(context: Context, maxAgeMs: Long): Boolean {
+        val last = context.getSharedPreferences("engine", Context.MODE_PRIVATE).getLong("lastUpdateCheck", 0)
+        if (System.currentTimeMillis() - last < maxAgeMs) return false
+        return try {
+            update(context)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // download cancelado: não engolir
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // ------------------------------------------------------------------ erro 403
+
+    const val MAX_ATTEMPTS = 3
+    private const val MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+    fun isForbidden(message: String?): Boolean =
+        message?.lowercase()?.let { "403" in it || "forbidden" in it } == true
+
+    private fun isYouTube(url: String): Boolean {
+        val host = try { URI(url).host?.lowercase() } catch (_: Exception) { null } ?: return false
+        return host.endsWith("youtube.com") || host.endsWith("youtu.be") || host.endsWith("youtube-nocookie.com")
+    }
+
+    /**
+     * Opções extras para a tentativa N (0 = normal). Cada tentativa muda o "jeito" de pedir:
+     * IPv4, uma conexão só, pedaços menores, "de onde veio" (Referer), navegador de celular
+     * e, no YouTube, outros clientes do player.
+     */
+    internal fun applyRetry(req: YoutubeDLRequest, url: String, attempt: Int): YoutubeDLRequest {
+        if (attempt <= 0) return req
+        req.addOption("--force-ipv4").addOption("--http-chunk-size", "10M")
+        if (isYouTube(url)) {
+            val clients = if (attempt == 1) "tv,mweb,web_safari" else "default,android_vr,tv_simply"
+            req.addOption("--extractor-args", "youtube:player_client=$clients")
+        } else {
+            req.addOption("--referer", url)
+            if (attempt >= 2) req.addOption("--user-agent", MOBILE_UA)
+        }
+        return req
     }
 
     // ------------------------------------------------------------------ link
@@ -78,16 +125,22 @@ object Engine {
     suspend fun analyze(raw: String): VideoInfo = withContext(Dispatchers.IO) {
         val url = validate(raw)
         awaitReady()
-        val req = YoutubeDLRequest(url)
-            .addOption("-J")
-            .addOption("--no-playlist")
-            .addOption("--playlist-items", "1:20")
-            .addOption("--no-warnings")
-            .addOption("--socket-timeout", "20")
-        val out = try {
-            YoutubeDL.getInstance().execute(req, null, null).out
-        } catch (e: Exception) {
-            throw UserError(friendlyError(e.message ?: ""))
+        var out = ""
+        for (attempt in 0 until MAX_ATTEMPTS) {
+            val req = YoutubeDLRequest(url)
+                .addOption("-J")
+                .addOption("--no-playlist")
+                .addOption("--playlist-items", "1:20")
+                .addOption("--no-warnings")
+                .addOption("--socket-timeout", "20")
+            applyRetry(req, url, attempt)
+            try {
+                out = YoutubeDL.getInstance().execute(req, null, null).out
+                break
+            } catch (e: Exception) {
+                if (isForbidden(e.message) && attempt + 1 < MAX_ATTEMPTS) continue
+                throw UserError(friendlyError(e.message ?: ""))
+            }
         }
         val json = try { JSONObject(out) } catch (_: Exception) { throw UserError("Não encontrei nenhum vídeo neste link.") }
         parseInfo(url, json)
@@ -190,7 +243,9 @@ object Engine {
     // ------------------------------------------------------------------ download
 
     /** Monta o comando do yt-dlp para a qualidade escolhida. */
-    fun downloadRequest(url: String, qualityId: String, preferH264: Boolean, item: Int?, outDir: String): YoutubeDLRequest {
+    fun downloadRequest(
+        url: String, qualityId: String, preferH264: Boolean, item: Int?, outDir: String, attempt: Int = 0,
+    ): YoutubeDLRequest {
         val nowm = "[format_note!*=watermark]"
         val req = YoutubeDLRequest(url)
             .addOption("-o", "$outDir/media.%(ext)s")
@@ -200,7 +255,8 @@ object Engine {
             .addOption("--socket-timeout", "20")
             .addOption("--retries", "5")
             .addOption("--fragment-retries", "5")
-            .addOption("-N", "4")
+            .addOption("-N", if (attempt == 0) "4" else "1")  // alguns CDNs barram várias conexões
+        applyRetry(req, url, attempt)
         if (item != null) req.addOption("--playlist-items", item.toString()) else req.addOption("--no-playlist")
 
         if (qualityId == "audio") {
@@ -251,6 +307,10 @@ object Engine {
             "no video" in low || "no media" in low -> "Esse post não tem vídeo (talvez seja só foto ou texto)."
             "geo" in low && ("restrict" in low || "block" in low || "country" in low) ->
                 "Este vídeo está bloqueado no seu país."
+            "403" in low || "forbidden" in low ->
+                "O site bloqueou o download (erro 403), mesmo tentando de 3 jeitos diferentes e com o motor " +
+                    "atualizado. Pode ser vídeo que exige login, restrito ao seu país, ou o site mudou há pouco: " +
+                    "tente de novo mais tarde."
             "429" in low || "too many requests" in low -> "O site está limitando os pedidos. Espere alguns minutos."
             "unable to download" in low && ("resolve" in low || "network" in low || "connection" in low || "timed out" in low) ->
                 "Sem internet ou o site não respondeu."

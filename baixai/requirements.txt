@@ -1,4 +1,4 @@
-yt-dlp[default]>=2026.12.12
+yt-dlp[default,curl-cffi]>=2026.12.12  # curl-cffi: disfarce de navegador contra erro 403
 fastapi>=0.115
 uvicorn[standard]>=0.30
 deno>=2.0            # motor JavaScript que o yt-dlp usa para o YouTube

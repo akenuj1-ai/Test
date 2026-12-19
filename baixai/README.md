@@ -92,6 +92,15 @@ O YouTube bloqueia servidores na nuvem ("Sign in to confirm you're not a bot").
 Quando um site muda e para de funcionar, basta fechar e abrir o Baixaí de novo:
 o `iniciar` atualiza o yt-dlp a cada vez que roda.
 
+## Erro 403 (Forbidden)
+
+Quando um site recusa o download, o servidor tenta mais duas vezes, de jeitos
+diferentes: só IPv4, uma conexão por vez, informando a página de origem e se
+passando por um navegador de verdade. Esse disfarce vem do pacote
+`curl-cffi`, instalado pelo `iniciar`. No YouTube, ele troca o cliente do
+player. Se ainda assim der 403, feche e abra o Baixaí, que atualiza o yt-dlp,
+ou configure cookies (veja acima).
+
 ## Configurações (variáveis de ambiente)
 
 | Variável | Padrão | Para que serve |

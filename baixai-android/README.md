@@ -44,6 +44,19 @@ MP4 H.264 + AAC, que abre em qualquer app. Desligado, ele pega o codec mais
 eficiente (VP9/AV1/HEVC), com arquivo menor e a mesma qualidade, mas que alguns
 apps não abrem.
 
+## Erro 403 (Forbidden)
+
+É o site recusando o pedido. Quando isso acontece, o app tenta sozinho mais
+duas vezes, cada vez de um jeito diferente:
+
+1. Só IPv4, uma conexão por vez, pedaços menores e informando a página de
+   origem (Referer). No YouTube, troca o "cliente" do player (TV, celular, Safari).
+2. Atualiza o motor, se a última atualização tiver mais de 1 hora, e repete
+   como navegador de celular. No YouTube, usa outro grupo de clientes.
+
+Se mesmo assim der 403, o vídeo provavelmente exige login, é bloqueado no
+seu país ou o site mudou há pouco e o yt-dlp ainda não acompanhou.
+
 ## Quando um site para de funcionar
 
 Os sites mudam o tempo todo, e o yt-dlp acompanha. O app **atualiza o motor

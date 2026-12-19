@@ -126,6 +126,10 @@ def _friendly_error(exc: Exception) -> str:
         return "Esse post não tem vídeo (talvez seja só foto ou texto)."
     if "geo" in low and ("restrict" in low or "block" in low or "country" in low):
         return "Este vídeo está bloqueado para a região do servidor."
+    if "403" in low or "forbidden" in low:
+        return ("O site bloqueou o download (erro 403), mesmo tentando de 3 jeitos diferentes. "
+                "Pode ser vídeo que exige login (configure cookies), restrito à região ou uma mudança "
+                "no site: reinicie o Baixaí para atualizar o motor e tente de novo.")
     if "429" in low or "too many requests" in low:
         return "O site está limitando os pedidos. Espere alguns minutos e tente de novo."
     if "404" in low or "not found" in low or "does not exist" in low or "unavailable" in low:
@@ -145,6 +149,56 @@ class _QuietLogger:
     def info(self, msg: str) -> None: ...
     def warning(self, msg: str) -> None: ...
     def error(self, msg: str) -> None: ...
+
+
+# --------------------------------------------------------------------------
+# Erro 403 (Forbidden): tentativas alternativas
+# --------------------------------------------------------------------------
+
+MAX_ATTEMPTS = 3
+MOBILE_UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
+             "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+
+try:  # disfarce de navegador (TLS igual ao do Chrome); vem do pacote curl_cffi
+    from yt_dlp.networking.impersonate import ImpersonateTarget
+
+    with yt_dlp.YoutubeDL({"quiet": True}) as _probe:
+        HAS_IMPERSONATE = bool(_probe._get_available_impersonate_targets())
+except Exception:  # noqa: BLE001
+    ImpersonateTarget = None  # type: ignore
+    HAS_IMPERSONATE = False
+
+
+def is_forbidden(exc: BaseException | str) -> bool:
+    msg = str(exc).lower()
+    return "403" in msg or "forbidden" in msg
+
+
+def _is_youtube(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return host.endswith(("youtube.com", "youtu.be", "youtube-nocookie.com"))
+
+
+def retry_opts(url: str, attempt: int) -> dict:
+    """Opções extras para a tentativa N (0 = normal). Cada uma muda o "jeito" de pedir o vídeo."""
+    if attempt <= 0:
+        return {}
+    opts: dict = {
+        "concurrent_fragment_downloads": 1,    # alguns CDNs barram várias conexões
+        "source_address": "0.0.0.0",           # força IPv4 (há sites que barram IPv6)
+        "http_chunk_size": 10 * 1024 * 1024,   # pedaços menores: evita 403 no meio do download
+    }
+    if _is_youtube(url):
+        clients = ["tv", "mweb", "web_safari"] if attempt == 1 else ["default", "android_vr", "tv_simply"]
+        opts["extractor_args"] = {"youtube": {"player_client": clients}}
+        return opts
+    headers = {"Referer": url}                  # muitos sites barram vídeo sem "de onde veio"
+    if attempt == 1 and HAS_IMPERSONATE and ImpersonateTarget:
+        opts["impersonate"] = ImpersonateTarget("chrome")
+    else:
+        headers["User-Agent"] = MOBILE_UA
+    opts["http_headers"] = headers
+    return opts
 
 
 def _base_opts() -> dict:
@@ -251,12 +305,17 @@ def _summarize(info: dict) -> dict:
 
 def analyze(url: str) -> dict:
     url = validate_url(url)
-    opts = _base_opts() | {"skip_download": True, "noplaylist": True}
-    try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-    except DownloadError as exc:
-        raise UserFacingError(_friendly_error(exc)) from exc
+    info = None
+    for attempt in range(MAX_ATTEMPTS):
+        opts = _base_opts() | {"skip_download": True, "noplaylist": True} | retry_opts(url, attempt)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+            break
+        except DownloadError as exc:
+            if is_forbidden(exc) and attempt + 1 < MAX_ATTEMPTS:
+                continue
+            raise UserFacingError(_friendly_error(exc)) from exc
     if not info:
         raise UserFacingError("Não encontrei nenhum vídeo neste link.")
 
@@ -466,41 +525,23 @@ class JobManager:
                     "MoveFiles": "Finalizando…",
                 }.get(name, "Processando…")
 
-        opts = _base_opts() | self._format_options(job) | {
-            "outtmpl": {"default": str(workdir / "media.%(ext)s")},
-            "progress_hooks": [hook],
-            "postprocessor_hooks": [pp_hook],
-            "writethumbnail": False,
-            "noplaylist": True,
-        }
-        if job.item:
-            opts["playlist_items"] = str(job.item)
-            opts["noplaylist"] = False
-
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(job.url, download=False)
-                if info and info.get("entries") is not None:
-                    entries = [e for e in info["entries"] if e]
-                    if not entries:
-                        raise UserFacingError("Não encontrei nenhum vídeo neste link.")
-                    info = entries[0]
-                if not info:
-                    raise UserFacingError("Não encontrei nenhum vídeo neste link.")
-                job.title = info.get("title") or "video"
-                requested = info.get("requested_formats") or [info]
-                state["streams"] = len(requested)
-                duration = info.get("duration")
-                sizes = [_format_size(f, duration, estimate=True) or 0 for f in requested]
-                if all(sizes):
-                    state["expected"] = sum(sizes)
-                info = ydl.process_ie_result(info, download=True)
-        except Cancelled:
-            raise
-        except DownloadError as exc:
-            if job.cancel.is_set():
-                raise Cancelled() from exc
-            raise
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                info = self._attempt(job, workdir, state, hook, pp_hook, attempt)
+                break
+            except Cancelled:
+                raise
+            except DownloadError as exc:
+                if job.cancel.is_set():
+                    raise Cancelled() from exc
+                if not is_forbidden(exc) or attempt + 1 >= MAX_ATTEMPTS:
+                    raise
+                # 403: limpa e tenta de outro jeito
+                for p in workdir.iterdir():
+                    shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+                state.update(files={}, finished=set(), expected=0)
+                job.status, job.progress, job.downloaded, job.total = "downloading", 0.0, 0, None
+                job.message = f"O site recusou (403). Tentando de outro jeito ({attempt + 2}/{MAX_ATTEMPTS})…"
 
         files = [p for p in workdir.iterdir() if p.is_file() and p.suffix not in (".part", ".ytdl", ".json")]
         if not files:
@@ -520,6 +561,36 @@ class JobManager:
             "mp4": "video/mp4", "m4a": "audio/mp4", "mp3": "audio/mpeg", "webm": "video/webm",
             "mkv": "video/x-matroska", "mov": "video/quicktime", "opus": "audio/ogg", "ogg": "audio/ogg",
         }.get(ext, "application/octet-stream")
+
+    def _attempt(self, job: Job, workdir: Path, state: dict, hook, pp_hook, attempt: int) -> dict:
+        opts = _base_opts() | self._format_options(job) | {
+            "outtmpl": {"default": str(workdir / "media.%(ext)s")},
+            "progress_hooks": [hook],
+            "postprocessor_hooks": [pp_hook],
+            "writethumbnail": False,
+            "noplaylist": True,
+        } | retry_opts(job.url, attempt)
+        if job.item:
+            opts["playlist_items"] = str(job.item)
+            opts["noplaylist"] = False
+
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(job.url, download=False)
+            if info and info.get("entries") is not None:
+                entries = [e for e in info["entries"] if e]
+                if not entries:
+                    raise UserFacingError("Não encontrei nenhum vídeo neste link.")
+                info = entries[0]
+            if not info:
+                raise UserFacingError("Não encontrei nenhum vídeo neste link.")
+            job.title = info.get("title") or "video"
+            requested = info.get("requested_formats") or [info]
+            state["streams"] = len(requested)
+            duration = info.get("duration")
+            sizes = [_format_size(f, duration, estimate=True) or 0 for f in requested]
+            if all(sizes):
+                state["expected"] = sum(sizes)
+            return ydl.process_ie_result(info, download=True)
 
     # -- conversões --------------------------------------------------------
 

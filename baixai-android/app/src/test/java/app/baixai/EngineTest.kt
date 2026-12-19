@@ -82,6 +82,34 @@ class EngineTest {
         assertTrue(Engine.friendlyError("ERROR: something weird happened").startsWith("Não consegui baixar: something weird"))
     }
 
+    @Test fun forbiddenDetection() {
+        assertTrue(Engine.isForbidden("ERROR: unable to download video data: HTTP Error 403: Forbidden"))
+        assertTrue(Engine.isForbidden("ERROR: fragment 1 not found ... HTTP Error 403"))
+        assertFalse(Engine.isForbidden("ERROR: HTTP Error 404: Not Found"))
+        assertTrue(Engine.friendlyError("ERROR: HTTP Error 403: Forbidden").contains("erro 403"))
+    }
+
+    @Test fun retryAttemptsChangeTheRequest() {
+        val url = "https://site.com/video/1"
+        val a0 = Engine.downloadRequest(url, "720", true, null, "/o", 0).buildCommand()
+        val a1 = Engine.downloadRequest(url, "720", true, null, "/o", 1).buildCommand()
+        val a2 = Engine.downloadRequest(url, "720", true, null, "/o", 2).buildCommand()
+        assertFalse(a0.contains("--referer"))
+        assertEquals("4", a0[a0.indexOf("-N") + 1])
+        assertTrue(a1.containsAll(listOf("--force-ipv4", "--referer", url, "--http-chunk-size", "10M")))
+        assertEquals("1", a1[a1.indexOf("-N") + 1])
+        assertFalse(a1.contains("--user-agent"))
+        assertTrue(a2.contains("--user-agent") && a2[a2.indexOf("--user-agent") + 1].contains("Mobile"))
+
+        val yt = "https://www.youtube.com/watch?v=abc"
+        val y1 = Engine.downloadRequest(yt, "1080", true, null, "/o", 1).buildCommand()
+        val y2 = Engine.downloadRequest(yt, "1080", true, null, "/o", 2).buildCommand()
+        assertTrue(y1.contains("youtube:player_client=tv,mweb,web_safari"))
+        assertTrue(y2.contains("youtube:player_client=default,android_vr,tv_simply"))
+        assertFalse(y2.contains("--user-agent"))  // trocar o UA quebra o YouTube
+        assertFalse(y2.contains("--referer"))
+    }
+
     @Test fun downloadCommand() {
         val cmd = Engine.downloadRequest("https://x.com/a", "1080", true, null, "/tmp/o").buildCommand()
         assertTrue(cmd.containsAll(listOf("-S", "res:1080,vcodec:h264,acodec:aac", "--merge-output-format", "mp4", "--no-playlist")))

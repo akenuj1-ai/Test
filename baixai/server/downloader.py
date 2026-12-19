@@ -186,7 +186,8 @@ def _summarize(info: dict) -> dict:
     duration = info.get("duration")
     usable = [f for f in formats if "watermark" not in (f.get("format_note") or "").lower()]
 
-    audio_only = [f for f in usable if f.get("vcodec") == "none" and f.get("acodec") not in (None, "none")]
+    # acodec ausente = desconhecido (ex.: trilhas de áudio HLS do X), não "sem áudio"
+    audio_only = [f for f in usable if f.get("vcodec") == "none" and f.get("acodec") != "none"]
     best_audio = max(audio_only, key=lambda f: f.get("abr") or f.get("tbr") or 0, default=None)
     audio_size = _format_size(best_audio, duration) if best_audio else None
 

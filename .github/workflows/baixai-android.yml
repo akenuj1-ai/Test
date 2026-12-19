@@ -17,7 +17,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      # O ubuntu-latest já traz o Android SDK (ANDROID_HOME).
       - name: Testes
         run: ./gradlew testDebugUnitTest --no-daemon
       - name: Gerar APKs

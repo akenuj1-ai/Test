@@ -1,0 +1,7 @@
+yt-dlp[default]>=2026.12.12
+fastapi>=0.115
+uvicorn[standard]>=0.30
+deno>=2.0            # motor JavaScript que o yt-dlp usa para o YouTube
+imageio-ffmpeg>=0.5  # ffmpeg embutido, caso não haja um instalado no sistema
+qrcode>=7.4
+pycloudflared>=0.3   # link HTTPS gratuito (trycloudflare.com)
